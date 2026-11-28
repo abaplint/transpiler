@@ -326,13 +326,14 @@ export async function setup(abap, schemas, insert) {
       `import runtime from "../../packages/runtime/build/src/index.js";`);
     fs.writeFileSync(outputFolder + path.sep + "init.mjs", output.initializationScript);
 
+    // execFileSync blocks the event loop so the mocha timeout cannot fire, a hanging child must be killed here
     if (args !== undefined) {
       // runner arguments, a failing run is part of what is tested: its exit code is the first line
-      const res = childProcess.spawnSync(process.execPath, [path.join(outputFolder, "index.mjs"), ...args]);
+      const res = childProcess.spawnSync(process.execPath, [path.join(outputFolder, "index.mjs"), ...args], {timeout: 30000, killSignal: "SIGKILL"});
       return "exit " + res.status + "\n" + res.stdout.toString();
     }
 
-    const buf = childProcess.execFileSync(process.execPath, [path.join(outputFolder, "index.mjs")]);
+    const buf = childProcess.execFileSync(process.execPath, [path.join(outputFolder, "index.mjs")], {timeout: 30000, killSignal: "SIGKILL"});
     return buf.toString();
   }
 
