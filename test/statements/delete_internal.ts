@@ -1194,6 +1194,36 @@ ENDLOOP.`;
     expect(abap.console.get()).to.equal("0\n4\n10\n30");
   });
 
+  it("DELETE WHERE, hashed table, a secondary key read before sees the row gone", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE i,
+         s TYPE i,
+       END OF ty_row.
+DATA lt TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY k
+  WITH NON-UNIQUE SORTED KEY sk COMPONENTS s.
+DATA ls LIKE LINE OF lt.
+ls-k = 1. ls-s = 30. INSERT ls INTO TABLE lt.
+ls-k = 2. ls-s = 10. INSERT ls INTO TABLE lt.
+ls-k = 3. ls-s = 20. INSERT ls INTO TABLE lt.
+LOOP AT lt INTO ls USING KEY sk.
+  WRITE / ls-k.
+ENDLOOP.
+DELETE lt WHERE k = 2.
+LOOP AT lt INTO ls USING KEY sk.
+  WRITE / ls-k.
+ENDLOOP.
+DELETE TABLE lt WITH TABLE KEY k = 1.
+LOOP AT lt INTO ls USING KEY sk.
+  WRITE / ls-k.
+ENDLOOP.
+WRITE / lines( lt ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("2\n3\n1\n3\n1\n3\n1");
+  });
+
   it("DELETE TABLE FROM field symbol, hashed table, sy-subrc", async () => {
     const code = `
 TYPES: BEGIN OF ty_row,
