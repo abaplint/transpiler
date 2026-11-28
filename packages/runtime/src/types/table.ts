@@ -330,6 +330,7 @@ export class HashedTable implements ITable {
     if (existing === undefined) {
       return false;
     }
+    this.secondaryIndexes = {};
     this.uniqueKeyIndexes?.remove(existing);
     delete this.value[hash];
     return true;
