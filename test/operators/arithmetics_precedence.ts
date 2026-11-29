@@ -184,6 +184,27 @@ WRITE / |{ f }|.`;
     expect(abap.console.getTrimmed().split("\n")).to.deep.equal(["-9", "-8", "9"]);
   });
 
+  it("sign after an operator binds weaker than **", async () => {
+    // 2 * - a ** b is -18 on a system: 2 * ( - ( a ** b ) )
+    const code = `
+DATA a TYPE i VALUE 3.
+DATA b TYPE i VALUE 2.
+DATA one TYPE i VALUE 1.
+DATA f TYPE f.
+f = 2 * - a ** b.
+WRITE / |{ f }|.
+f = 2 * - a ** b ** one.
+WRITE / |{ f }|.
+f = 2 * - a ** b + 1.
+WRITE / |{ f }|.
+f = 2 * - a + b.
+WRITE / |{ f }|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed().split("\n")).to.deep.equal(["-18", "-18", "-17", "-4"]);
+  });
+
   it("leading sign in calculation type int8", async () => {
     const code = `
 DATA a TYPE int8 VALUE 7.

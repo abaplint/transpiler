@@ -239,14 +239,26 @@ export class Rearranger {
     const nested = last.getChildren();
     const firstOperator = nested.findIndex((c) =>
       c instanceof Nodes.ExpressionNode && c.get() instanceof Expressions.ArithOperator);
-    let head = nested.slice(0, firstOperator);
+    // A sign binds weaker than **: in "2 * - a ** b" the sign belongs to "a ** b", so the
+    // head takes the whole ** chain after the operand, "- a ** b", not only "- a"
+    let headEnd = firstOperator;
+    const first = nested[0];
+    if (first instanceof Nodes.TokenNode && ["-", "+"].includes(first.getFirstToken().getStr())) {
+      while (headEnd + 1 < nested.length
+          && nested[headEnd] instanceof Nodes.ExpressionNode
+          && nested[headEnd].get() instanceof Expressions.ArithOperator
+          && nested[headEnd].concatTokens().trim() === "**") {
+        headEnd += 2;
+      }
+    }
+    let head = nested.slice(0, headEnd);
     if (head.length > 1) {
       const operand = new Nodes.ExpressionNode(last.get());
       operand.setChildren(head);
       head = [operand];
     }
 
-    const flat = withoutLast.concat(head, nested.slice(firstOperator));
+    const flat = withoutLast.concat(head, nested.slice(headEnd));
     node.setChildren(flat);
 
     return node;
