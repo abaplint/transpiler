@@ -326,9 +326,39 @@ export async function setup(abap, schemas, insert) {
       `import runtime from "../../packages/runtime/build/src/index.js";`);
     fs.writeFileSync(outputFolder + path.sep + "init.mjs", output.initializationScript);
 
+    // diagnostics for a child that hangs (test-49 on CI): a watchdog preloaded into the child reports, before
+    // the kill, what keeps its event loop alive; if it does not report, the child's main thread is busy
+    const WATCHDOG_NAME = "watchdog.cjs";
+    fs.writeFileSync(outputFolder + path.sep + WATCHDOG_NAME, `const started = Date.now();
+setTimeout(() => {
+  process.stderr.write("WATCHDOG: child still running after " + (Date.now() - started) + "ms, pid " + process.pid + "\\n");
+  process.stderr.write("WATCHDOG: active resources " + JSON.stringify(process.getActiveResourcesInfo()) + "\\n");
+  try {
+    const report = process.report.getReport();
+    process.stderr.write("WATCHDOG: libuv handles " + JSON.stringify(report.libuv.filter(h => h.is_active)) + "\\n");
+    process.stderr.write("WATCHDOG: load average " + JSON.stringify(report.header.loadAverage ?? require("os").loadavg()) + "\\n");
+  } catch (e) {
+    process.stderr.write("WATCHDOG: report failed " + e + "\\n");
+  }
+}, 20000).unref();
+`);
+
     // execFileSync blocks the event loop so the mocha timeout cannot fire, a hanging child must be killed here
-    const buf = childProcess.execFileSync(process.execPath, [path.join(outputFolder, "index.mjs")], {timeout: 30000, killSignal: "SIGKILL"});
-    return buf.toString();
+    const started = Date.now();
+    try {
+      const buf = childProcess.execFileSync(process.execPath,
+                                            ["--require", path.join(outputFolder, WATCHDOG_NAME), path.join(outputFolder, "index.mjs")],
+                                            {timeout: 30000, killSignal: "SIGKILL"});
+      return buf.toString();
+    } catch (err: any) {
+      if (err?.code === "ETIMEDOUT") {
+        console.log("dumpNrun: child killed after " + (Date.now() - started) + "ms in " + outputFolder +
+          ", signal " + err.signal + ", status " + err.status);
+        console.log("dumpNrun: child stdout:\n" + (err.stdout?.toString() ?? ""));
+        console.log("dumpNrun: child stderr:\n" + (err.stderr?.toString() ?? ""));
+      }
+      throw err;
+    }
   }
 
   it("test-1", async () => {
