@@ -205,11 +205,21 @@ async function runAllDatabases(abap: ABAP,
   // the transpiled output is loaded as ES modules, which are always strict mode code
   const prologue = settings?.strict === true ? "\"use strict\";\n" : "";
 
-  if (settings === undefined || settings.sqlite === undefined || settings.sqlite === true) {
-    const js = await runRilesSqlite(abap, files, {skipVersionCheck: settings?.skipVersionCheck});
+  // disconnect also when the program throws: a postgres client checked out for an open
+  // transaction keeps its socket, and with it the mocha process, alive forever
+  const run = async (js: string) => {
     const f = new AsyncFunction("abap", prologue + js);
-    await f(abap);
+    try {
+      await f(abap);
+    } catch (error) {
+      await abap.context.databaseConnections["DEFAULT"]?.disconnect().catch(() => undefined);
+      throw error;
+    }
     await abap.context.databaseConnections["DEFAULT"].disconnect();
+  };
+
+  if (settings === undefined || settings.sqlite === undefined || settings.sqlite === true) {
+    await run(await runRilesSqlite(abap, files, {skipVersionCheck: settings?.skipVersionCheck}));
     check();
   }
 
@@ -218,10 +228,7 @@ async function runAllDatabases(abap: ABAP,
   }
 
   if (settings === undefined || settings.postgres === undefined || settings.postgres === true) {
-    const js = await runFilesPostgres(abap, files);
-    const f = new AsyncFunction("abap", prologue + js);
-    await f(abap);
-    await abap.context.databaseConnections["DEFAULT"].disconnect();
+    await run(await runFilesPostgres(abap, files));
     check();
   }
 
@@ -232,19 +239,13 @@ async function runAllDatabases(abap: ABAP,
   // otherwise.
   if ((settings === undefined || settings.hana === undefined || settings.hana === true)
       && process.env.HANA_HOST) {
-    const js = await runFilesHana(abap, files);
-    const f = new AsyncFunction("abap", prologue + js);
-    await f(abap);
-    await abap.context.databaseConnections["DEFAULT"].disconnect();
+    await run(await runFilesHana(abap, files));
     check();
   }
 
   if ((settings === undefined || settings.snowflake === undefined || settings.snowflake === true)
       && process.env.SNOWFLAKE_ACCOUNT) {
-    const js = await runFilesSnowflake(abap, files);
-    const f = new AsyncFunction("abap", prologue + js);
-    await f(abap);
-    await abap.context.databaseConnections["DEFAULT"].disconnect();
+    await run(await runFilesSnowflake(abap, files));
     check();
   }
 
@@ -973,8 +974,8 @@ ENDSELECT.`;
         await runAllDatabases(abap, joinFiles(code), () => { return; }, {...database, snowflake: false, hana: false});
         messages.push("no error");
       } catch (error) {
+        // runAllDatabases has disconnected
         messages.push((error as Error).message);
-        await abap.context.databaseConnections["DEFAULT"].disconnect();
       }
     }
     const expected = "SELECT INTO, by position: 2 columns for 3 components";
