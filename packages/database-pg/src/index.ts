@@ -257,7 +257,7 @@ export class PostgresDatabaseClient implements DB.DatabaseClient {
     return {subrc, dbcnt};
   }
 
-  // forUpdate is spelled out, the package compiles against a released runtime that does not declare it yet
+  // todo: forUpdate is spelled out, the package compiles against a released runtime that does not declare it yet
   public async select(options: DB.SelectDatabaseOptions & {forUpdate?: boolean}): Promise<DB.SelectDatabaseResult> {
     this.checkFatal();
     if (this.lazy === true && this.pool === undefined) {
