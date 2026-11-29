@@ -326,29 +326,38 @@ export async function setup(abap, schemas, insert) {
       `import runtime from "../../packages/runtime/build/src/index.js";`);
     fs.writeFileSync(outputFolder + path.sep + "init.mjs", output.initializationScript);
 
-    // diagnostics for a child that hangs (test-49 on CI): a watchdog preloaded into the child reports, before
-    // the kill, what keeps its event loop alive; if it does not report, the child's main thread is busy
-    const WATCHDOG_NAME = "watchdog.cjs";
-    fs.writeFileSync(outputFolder + path.sep + WATCHDOG_NAME, `const started = Date.now();
-setTimeout(() => {
-  process.stderr.write("WATCHDOG: child still running after " + (Date.now() - started) + "ms, pid " + process.pid + "\\n");
-  process.stderr.write("WATCHDOG: active resources " + JSON.stringify(process.getActiveResourcesInfo()) + "\\n");
-  try {
-    const report = process.report.getReport();
-    process.stderr.write("WATCHDOG: libuv handles " + JSON.stringify(report.libuv.filter(h => h.is_active)) + "\\n");
-    process.stderr.write("WATCHDOG: load average " + JSON.stringify(report.header.loadAverage ?? require("os").loadavg()) + "\\n");
-  } catch (e) {
-    process.stderr.write("WATCHDOG: report failed " + e + "\\n");
-  }
-}, 20000).unref();
+    // a separate process samples the threads of a child that is still running after 22s and 26s, from /proc,
+    // without changing how the child is started: a main thread burning cpu is a loop, one parked in a futex is
+    // waiting, eg. process.exit() joining a worker thread. sudo -n where available, as yama restricts /proc/<pid>/syscall
+    const SAMPLER_NAME = "sampler.sh";
+    const samplerOut = path.resolve(outputFolder, "sampler.txt");
+    let sampler: childProcess.ChildProcess | undefined = undefined;
+    if (process.platform === "linux") {
+      fs.writeFileSync(outputFolder + path.sep + SAMPLER_NAME, `#!/bin/bash
+out="$1"; parent="$2"
+rd() { sudo -n cat "$1" 2>/dev/null || cat "$1" 2>/dev/null || echo "?"; }
+for at in 22 26; do
+  sleep $(( at == 22 ? 22 : 4 ))
+  for p in $(pgrep -P "$parent" -f index.mjs); do
+    echo "== ${"$"}{at}s pid $p loadavg $(cat /proc/loadavg)" >> "$out"
+    grep -E "^(State|Threads|voluntary_ctxt_switches|nonvoluntary_ctxt_switches)" /proc/$p/status | tr "\\n" " " >> "$out"; echo >> "$out"
+    for t in /proc/$p/task/*; do
+      st=$(cat $t/stat 2>/dev/null)
+      st=${"$"}{st##*) }
+      set -- $st
+      echo "tid $(basename $t) comm=$(cat $t/comm 2>/dev/null) state=$1 utime=${"$"}{12} stime=${"$"}{13} wchan=$(cat $t/wchan 2>/dev/null) syscall=$(rd $t/syscall | cut -d' ' -f1-4)" >> "$out"
+      echo "  kstack: $(rd $t/stack | tr "\\n" "|")" >> "$out"
+    done
+  done
+done
 `);
+      sampler = childProcess.spawn("bash", [path.join(outputFolder, SAMPLER_NAME), samplerOut, String(process.pid)], {stdio: "ignore"});
+    }
 
     // execFileSync blocks the event loop so the mocha timeout cannot fire, a hanging child must be killed here
     const started = Date.now();
     try {
-      const buf = childProcess.execFileSync(process.execPath,
-                                            ["--require", path.join(outputFolder, WATCHDOG_NAME), path.join(outputFolder, "index.mjs")],
-                                            {timeout: 30000, killSignal: "SIGKILL"});
+      const buf = childProcess.execFileSync(process.execPath, [path.join(outputFolder, "index.mjs")], {timeout: 30000, killSignal: "SIGKILL"});
       return buf.toString();
     } catch (err: any) {
       if (err?.code === "ETIMEDOUT") {
@@ -356,8 +365,11 @@ setTimeout(() => {
           ", signal " + err.signal + ", status " + err.status);
         console.log("dumpNrun: child stdout:\n" + (err.stdout?.toString() ?? ""));
         console.log("dumpNrun: child stderr:\n" + (err.stderr?.toString() ?? ""));
+        console.log("dumpNrun: thread samples:\n" + (fs.existsSync(samplerOut) ? fs.readFileSync(samplerOut, "utf-8") : "(none)"));
       }
       throw err;
+    } finally {
+      sampler?.kill("SIGKILL");
     }
   }
 
