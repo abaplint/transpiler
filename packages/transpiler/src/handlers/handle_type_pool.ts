@@ -31,15 +31,16 @@ export class HandleTypePool {
       const abs = spaghettiNode!.getData().vars[v];
       const name = `pool['${v.toLowerCase()}']`;
       chunk.appendString(`${name} = ${TranspileTypes.toType(abs.getType(), undefined, typeFactory)};\n`);
-      chunk.appendString(Traversal.setValues(abs, name));
-
-      // yea, this is a mess
-      for (const cons of abapFile.getStructure()?.findAllStructures(abaplint.Structures.Constants) || []) {
-        const cName = cons.findFirstExpression(abaplint.Expressions.DefinitionName)?.getFirstToken().getStr().toLowerCase();
-        if (cName === v.toLocaleLowerCase()) {
-          chunk.appendString(ConstantsTranspiler.handleValues(name, cons,
-            new Traversal(spaghetti, abapFile, obj, reg, this.options, typeFactory)));
-        }
+      // a BEGIN OF constant sets its values from its structure, abaplint also
+      // reports them as the identifier's value, which would set them twice
+      const structures = (abapFile.getStructure()?.findAllStructures(abaplint.Structures.Constants) || []).filter(cons =>
+        cons.findFirstExpression(abaplint.Expressions.DefinitionName)?.getFirstToken().getStr().toLowerCase() === v.toLowerCase());
+      if (structures.length === 0) {
+        chunk.appendString(Traversal.setValues(abs, name));
+      }
+      for (const cons of structures) {
+        chunk.appendString(ConstantsTranspiler.handleValues(name, cons,
+          new Traversal(spaghetti, abapFile, obj, reg, this.options, typeFactory)));
       }
     }
     for (const t in spaghettiNode?.getData().types) {
