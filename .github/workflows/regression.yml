@@ -1,17 +1,27 @@
 name: Regression
 
+# Runs on branch pushes (in abaplint/transpiler and in forks) and on PRs from
+# forks. The token here can be read-only, so this workflow never comments. It
+# uploads the result as an artifact, and "Regression Comment"
+# (regression-comment.yml) posts it.
+# Pattern recommended by GitHub Security Lab:
+# https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/
 on:
   push:
     branches-ignore:
       - 'main'
+  pull_request:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   regression:
-    if: github.ref != 'refs/heads/main'
+    # PRs from branches in this repository are already covered by the push run,
+    # so pull_request only runs for PRs from forks.
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -29,7 +39,9 @@ jobs:
         cp .github/regression/performance.js ../../performance.js
         npm run install && npm run link-local && npm run performance
         cp build/performance/results.json ../../results_after.json
-        git checkout -f main
+        # Always compare against main of abaplint/transpiler, also in forks
+        git fetch https://github.com/abaplint/transpiler.git main
+        git checkout -f FETCH_HEAD
         git reset --hard
         # remove gitignored build output from packages not existing on main,
         # leftover declaration files otherwise break the root tsc run
@@ -49,38 +61,19 @@ jobs:
         ls -salh
         node ./performance.js
 
-    - uses: jwalton/gh-find-current-pr@v1
-      id: findPr
-      with:
-        github-token: ${{ secrets.GITHUB_TOKEN }}
-    - run: echo ${{ steps.findPr.outputs.pr }}
-
-    - name: Find Comment
-      if: steps.findPr.outputs.pr != ''
-      uses: peter-evans/find-comment@v4
-      id: fc
-      with:
-        issue-number: '${{steps.findPr.outputs.pr}}'
-        body-includes: Performance test results
-
-    - run: echo ${{ steps.fc.outputs.comment-id }}
-
     - name: Build body from file
-      if: steps.findPr.outputs.pr != ''
-      id: get-comment-body
+      env:
+        PR_NUMBER: ${{ github.event.pull_request.number }}
       run: |
-        ls -salh
         cp comment-regression.txt ../../
-        cd .. && cd ..
-        ls -salh
-        cat comment-regression.txt comment-performance.txt > body.txt
+        mkdir -p "$RUNNER_TEMP/regression-result"
+        cat ../../comment-regression.txt ../../comment-performance.txt > "$RUNNER_TEMP/regression-result/comment-body.txt"
+        # Empty on push runs, the comment workflow then finds the PR itself
+        echo "$PR_NUMBER" > "$RUNNER_TEMP/regression-result/pr-number.txt"
+        cat "$RUNNER_TEMP/regression-result/comment-body.txt" >> "$GITHUB_STEP_SUMMARY"
 
-    - name: Create comment
-      if: steps.findPr.outputs.pr != ''
-      uses: peter-evans/create-or-update-comment@v5
-      id: create-comment
+    - uses: actions/upload-artifact@v4
       with:
-        issue-number: '${{steps.findPr.outputs.pr}}'
-        edit-mode: replace
-        comment-id: '${{steps.fc.outputs.comment-id}}'
-        body-path: ../../body.txt
+        name: regression-result
+        path: ${{ runner.temp }}/regression-result/
+        retention-days: 5
