@@ -14,6 +14,19 @@ export type TestMethodList = {
   note?: string,
 }[];
 
+/** the end of a generated runner script: it leaves through the event loop instead of calling process.exit(),
+ * which can deadlock on Node 24 and 26 while joining the V8 platform workers (nodejs/node#64274, fixed on main
+ * by nodejs/node#66171 but not released). A handle that stays open, eg. a database connection, would keep the
+ * process alive, so after a grace period it still exits hard; the unref'ed timer does not keep it alive itself */
+const RUNNER_EXIT = `run().then(() => {
+  process.exitCode = 0;
+}).catch((err) => {
+  console.log(err);
+  process.exitCode = 1;
+}).finally(() => {
+  setTimeout(() => process.exit(), 2000).unref();
+});`;
+
 export class UnitTest {
 
   public constructor(private readonly layout = new OutputLayout()) {
@@ -81,12 +94,7 @@ async function run() {
   fs.writeFileSync(__dirname + path.sep + "output.json", ls_result.get().json.get());
 }
 
-run().then(() => {
-  process.exit(0);
-}).catch((err) => {
-  console.log(err);
-  process.exit(1);
-});`;
+${RUNNER_EXIT}`;
 
     return ret;
   }
@@ -319,12 +327,7 @@ async function run() {
   }
 }
 
-run().then(() => {
-  process.exit(0);
-}).catch((err) => {
-  console.log(err);
-  process.exit(1);
-});`;
+${RUNNER_EXIT}`;
 
     return ret;
   }
