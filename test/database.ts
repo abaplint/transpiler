@@ -549,7 +549,8 @@ define view entity ZI_MSG as select from t100
   it("SELECT SINGLE FOR UPDATE, reads the row", async () => {
     await runAllDatabases(abap, forUpdateFiles, () => {
       expect(abap.console.get().split("\n").map(l => l.trim())).to.deep.equal(["0", "hello world", "4"]);
-    }, {sqlite: false});
+      // only postgres takes the row lock, the other clients refuse
+    }, {sqlite: false, hana: false, snowflake: false});
   });
 
   it("SELECT SINGLE FOR UPDATE, sqlite has no row locks and refuses", async () => {
