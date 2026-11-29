@@ -230,7 +230,10 @@ export class HanaDatabaseClient implements DB.DatabaseClient {
     }
   }
 
-  public async select(options: {select: string, primaryKey?: string[]}): Promise<{rows: any[]}> {
+  public async select(options: {select: string, primaryKey?: string[], forUpdate?: boolean}): Promise<{rows: any[]}> {
+    if (options.forUpdate === true) {
+      throw new Error("SELECT SINGLE FOR UPDATE, not supported by hdb, the row lock is not taken");
+    }
     return {rows: await this.query(this.rewrite(options.select, options.primaryKey))};
   }
 
