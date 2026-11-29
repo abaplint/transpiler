@@ -20,12 +20,17 @@ export interface SelectDatabaseOptions {
   select: string,
   /** list of primary key fields, in lower case, if known */
   primaryKey?: string[],
+  /** SELECT SINGLE FOR UPDATE: lock the selected row exclusively until the end of the transaction,
+   *  a client that cannot take the lock must throw instead of reading without it */
+  forUpdate?: boolean,
 }
 
 export interface SelectRuntimeOptions {
   appending?: boolean,
   /** INTO CORRESPONDING FIELDS OF work area, components not in the field list are left untouched */
   corresponding?: boolean,
+  /** INTO TABLE whose row components take the columns left to right, not by name: the buffer of a SELECT loop INTO (list) */
+  positional?: boolean,
 }
 
 export type DatabaseValue = number | string | Uint8Array | null;

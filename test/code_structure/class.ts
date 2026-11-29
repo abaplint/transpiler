@@ -960,6 +960,82 @@ START-OF-SELECTION.
     await f(abap);
   });
 
+  it("literal passed to an \"xsequence\" importing parameter is its bytes", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CLASS-METHODS describe
+      IMPORTING bytes         TYPE xsequence
+      RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS describe_value
+      IMPORTING VALUE(bytes)  TYPE xsequence
+      RETURNING VALUE(result) TYPE string.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD describe.
+    DATA t TYPE c LENGTH 1.
+    DATA second TYPE xstring.
+    DESCRIBE FIELD bytes TYPE t.
+    second = bytes+1(1).
+    result = |{ t } { xstrlen( bytes ) } { second }|.
+  ENDMETHOD.
+  METHOD describe_value.
+    DATA t TYPE c LENGTH 1.
+    DESCRIBE FIELD bytes TYPE t.
+    result = |{ t } { xstrlen( bytes ) } { bytes }|.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA x3 TYPE x LENGTH 3 VALUE '010203'.
+  WRITE / lcl=>describe( x3 ).
+  WRITE / lcl=>describe( '010203' ).
+  WRITE / lcl=>describe( \`ABCD\` ).
+  WRITE / lcl=>describe_value( '010203' ).
+  WRITE / lcl=>describe( bytes = 'A0B1' ).
+  WRITE / lcl=>describe_value( '012' ).
+  WRITE / lcl=>describe_value( '1' ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed().split("\n")).to.deep.equal(
+      ["X 3 02", "X 3 02", "X 2 CD", "X 3 010203", "X 2 B1", "X 2 0120", "X 1 10"]);
+  });
+
+  it("empty string literal passed to an \"xsequence\" importing parameter has no bytes", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CLASS-METHODS len
+      IMPORTING bytes         TYPE xsequence
+      RETURNING VALUE(result) TYPE i.
+    CLASS-METHODS len_value
+      IMPORTING VALUE(bytes)  TYPE xsequence
+      RETURNING VALUE(result) TYPE i.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD len.
+    result = xstrlen( bytes ).
+  ENDMETHOD.
+  METHOD len_value.
+    result = xstrlen( bytes ).
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA empty TYPE xstring.
+  WRITE / lcl=>len( empty ).
+  WRITE / lcl=>len( \`\` ).
+  WRITE / lcl=>len_value( \`\` ).
+  WRITE / lcl=>len( \`0102\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed().split("\n")).to.deep.equal(["0", "0", "0", "2"]);
+  });
+
   it("static method with constant default", async () => {
     const code = `
 CLASS lcl_bar DEFINITION.
@@ -1555,6 +1631,30 @@ CONSTANTS END OF mode.`;
 
     const js = result.objects[1].chunk.getCode();
     expect(js).to.contain("mode");
+  });
+
+  it("CONSTANTS in the local include of a class, outside its local classes", async () => {
+    const clas = `CLASS zcl_consts DEFINITION PUBLIC CREATE PUBLIC.
+  PUBLIC SECTION.
+    CLASS-METHODS run RETURNING VALUE(rv) TYPE string.
+ENDCLASS.
+CLASS zcl_consts IMPLEMENTATION.
+  METHOD run.
+    rv = gc_msg_class && gc_msg_form.
+  ENDMETHOD.
+ENDCLASS.`;
+    const locals = `
+CONSTANTS: gc_msg_class TYPE c LENGTH 4 VALUE 'ZMSG',
+           gc_msg_form  TYPE n LENGTH 3 VALUE '001'.`;
+
+    const result = await compileFiles([
+      {filename: "zcl_consts.clas.abap", contents: clas},
+      {filename: "zcl_consts.clas.locals_imp.abap", contents: locals},
+    ]);
+
+    const js = result.objects.map(o => o.chunk.getCode()).join("\n");
+    expect(js).to.contain("gc_msg_class");
+    expect(js).to.contain("'ZMSG'");
   });
 
   it("aliased redefinition", async () => {
@@ -3398,6 +3498,36 @@ START-OF-SELECTION.
     const f = new AsyncFunction("abap", js);
     await f(abap);
     expect(abap.console.get()).to.equal("one");
+  });
+
+  it("structured constant, namespaced components", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CONSTANTS: BEGIN OF gc,
+                 /foo/comp TYPE string VALUE 'ns',
+                 BEGIN OF /foo/sub,
+                   /foo/deep TYPE string VALUE 'd' & 'p',
+                 END OF /foo/sub,
+                 plain TYPE string VALUE 'pl',
+               END OF gc.
+    CLASS-METHODS m RETURNING VALUE(r) TYPE string.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD m.
+    r = gc-/foo/comp.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  WRITE / lcl=>m( ).
+  WRITE / lcl=>gc-/foo/sub-/foo/deep.
+  WRITE / lcl=>gc-plain.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("ns\ndp\npl");
   });
 
 });
