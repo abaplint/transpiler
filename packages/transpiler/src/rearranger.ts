@@ -153,6 +153,20 @@ export class Rearranger {
 
     // fallback: all ** operators, right-associative: 2 ** 3 ** 2 is 2 ** ( 3 ** 2 )
     if (splitAt === undefined) {
+      // a leading sign binds weaker than **: - a ** 2 ** 3 is - ( a ** ( 2 ** 3 ) ). The sign stays
+      // in front of the chain, the source transpiler then negates the whole, as for a single **
+      let signs = 0;
+      while (signs < children.length && children[signs] instanceof Nodes.TokenNode
+          && ["-", "+"].includes(children[signs].getFirstToken().getStr())) {
+        signs++;
+      }
+      if (signs > 0) {
+        const temp = new Nodes.ExpressionNode(node.get());
+        temp.setChildren(children.slice(signs));
+        this.precedence(temp);
+        node.setChildren(children.slice(0, signs).concat([temp]));
+        return;
+      }
       splitAt = arith[0];
     }
 

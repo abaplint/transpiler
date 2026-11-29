@@ -165,6 +165,25 @@ WRITE / |{ f }|.`;
     expect(abap.console.getTrimmed().split("\n")).to.deep.equal(["-9", "-9", "-8", "-12", "-8"]);
   });
 
+  it("leading sign binds weaker than a chain of **", async () => {
+    // an even result exponent, so ( - a ) ** ... would come out positive
+    const code = `
+DATA a TYPE i VALUE 3.
+DATA b TYPE i VALUE 2.
+DATA one TYPE i VALUE 1.
+DATA f TYPE f.
+f = - a ** b ** one.
+WRITE / |{ f }|.
+f = - a ** b ** one + 1.
+WRITE / |{ f }|.
+f = + a ** b ** one.
+WRITE / |{ f }|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed().split("\n")).to.deep.equal(["-9", "-8", "9"]);
+  });
+
   it("leading sign in calculation type int8", async () => {
     const code = `
 DATA a TYPE int8 VALUE 7.

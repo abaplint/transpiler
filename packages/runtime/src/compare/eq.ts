@@ -4,7 +4,7 @@ import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {compareDecFloat34} from "../operators/_decfloat";
 import {compareDecimal} from "../types/_decimal";
-import {int8Operand} from "./_int8";
+import {compareInt8} from "./_int8";
 import {compareNumc} from "./_numc";
 
 function compareTables(left: Table | HashedTable, right: Table | HashedTable): boolean {
@@ -150,7 +150,7 @@ export function eq(
       // exception?
       return false;
     }
-    return int8Operand(left) === int8Operand(right);
+    return compareInt8(left, right) === 0;
   }
 
 // for performance, do the typicaly/easy cases first
