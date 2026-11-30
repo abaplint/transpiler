@@ -1302,4 +1302,30 @@ ENDLOOP.`;
     expect(abap.console.get()).to.equal("0\n4\n1\n3");
   });
 
+  it("DELETE TABLE FROM a field symbol, hashed table with key table_line over a structure", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         a TYPE i,
+         b TYPE c LENGTH 2,
+       END OF ty_row.
+DATA lt TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY table_line.
+DATA ls TYPE ty_row.
+FIELD-SYMBOLS <ls> TYPE ty_row.
+ls-a = 1. ls-b = 'x'. INSERT ls INTO TABLE lt.
+ls-a = 2. ls-b = 'y'. INSERT ls INTO TABLE lt.
+ls-a = 1. ls-b = 'x'.
+ASSIGN ls TO <ls>.
+DELETE TABLE lt FROM <ls>.
+WRITE / sy-subrc.
+DELETE TABLE lt FROM <ls>.
+WRITE / sy-subrc.
+LOOP AT lt INTO ls.
+  WRITE / ls-a.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n4\n2");
+  });
+
 });
