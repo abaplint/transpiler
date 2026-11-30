@@ -615,6 +615,10 @@ ENDINTERFACE.`;
   "decimals": undefined,
   "fixedValues": [{"description":"fixed","low":"F","language":"E"},{"description":"numbers","low":"1","high":"9","language":"E"}],
   "description": "sdfsd",
+  "texts": {"short":"sdfsd","medium":"sdfsd","long":"sdfsd","heading":"sdfsd"},
+  "textLengths": {"short":10,"medium":20,"long":40,"heading":55},
+  "domainDescription": "test",
+  "conversionExit": undefined,
 };`;
 
     expect(output.length).to.equal(1);
