@@ -374,4 +374,26 @@ WRITE / /foo/ls-plain.`;
     expect(abap.console.get()).to.equal("dv\npl");
   });
 
+  it("DATA and CONSTANTS, the values are set on the declared variable: upper case and reserved names", async () => {
+    const code = `
+DATA FOO TYPE string VALUE 'a' & 'b'.
+CONSTANTS: BEGIN OF BAR,
+             a TYPE i VALUE 1,
+           END OF BAR.
+DATA: BEGIN OF byte,
+        a TYPE i VALUE 2,
+      END OF byte.
+CONSTANTS: BEGIN OF await,
+             a TYPE i VALUE 3,
+           END OF await.
+WRITE / foo.
+WRITE / bar-a.
+WRITE / byte-a.
+WRITE / await-a.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("ab\n1\n2\n3");
+  });
+
 });
