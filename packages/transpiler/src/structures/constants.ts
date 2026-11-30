@@ -17,9 +17,10 @@ export class ConstantsTranspiler implements IStructureTranspiler {
     }
 
     const ret = new Chunk();
-    ret.appendChunk(new DataTranspiler().transpile(begin, traversal).ensureStartMapping(begin, traversal));
+    const statement = new DataTranspiler();
+    ret.appendChunk(statement.transpile(begin, traversal).ensureStartMapping(begin, traversal));
     ret.appendString("\n");
-    ret.appendString(ConstantsTranspiler.handleValues(Traversal.escapeNamespace(name)!, node, traversal));
+    ret.appendString(ConstantsTranspiler.handleValues(statement.getVariableName(), node, traversal));
 
     return ret;
   }

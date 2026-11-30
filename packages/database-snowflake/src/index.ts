@@ -205,7 +205,11 @@ export class SnowflakeDatabaseClient implements DB.DatabaseClient {
     return {subrc, dbcnt};
   }
 
-  public async select(options: DB.SelectDatabaseOptions): Promise<DB.SelectDatabaseResult> {
+  // todo: forUpdate is spelled out, the package compiles against a released runtime that does not declare it yet
+  public async select(options: DB.SelectDatabaseOptions & {forUpdate?: boolean}): Promise<DB.SelectDatabaseResult> {
+    if (options.forUpdate === true) {
+      throw new Error("SELECT SINGLE FOR UPDATE, not supported by snowflake, the row lock is not taken");
+    }
     options.select = options.select.replace(/ UP TO (\d+) ROWS(.*)/i, "$2 LIMIT $1");
     if (options.primaryKey) {
       options.select = options.select.replace(/ ORDER BY PRIMARY KEY/i, " ORDER BY " + options.primaryKey.map(e => `"${e}"`).join(", "));

@@ -6,7 +6,7 @@ import {Integer} from "../types/integer";
 import {compareDecFloat34} from "../operators/_decfloat";
 import {referenceIdentity} from "../types/_reference_identity";
 import {eq} from "./eq";
-import {int8Operand} from "./_int8";
+import {compareInt8, int8Operand} from "./_int8";
 import {compareNumc} from "./_numc";
 
 export function gt(
@@ -39,15 +39,14 @@ export function gt(
     } else if (left instanceof Integer) {
       return left.get() > right.getRaw();
     } else if (left instanceof Integer8) {
-      const l = left.get();
-      const r = BigInt(right.getRaw());
-      return l > r;
+      // comparison type f
+      return compareInt8(left, right) > 0;
     }
   } else if (right instanceof Integer8) {
     if (left instanceof Table || left instanceof HashedTable) {
       throw new Error("runtime_todo, gt TABLE");
     }
-    return int8Operand(left) > int8Operand(right);
+    return compareInt8(left, right) > 0;
   } else if (left instanceof Integer8 && (right instanceof Hex || right instanceof HexUInt8)) {
     // the x field is converted to int8, not compared as bytes
     return left.get() > int8Operand(right);
@@ -96,9 +95,7 @@ export function gt(
   }
 
   if (left instanceof Integer8) {
-    const l = left.get();
-    const r = BigInt(parse(right as any));
-    return l > r;
+    return compareInt8(left, right) > 0;
   }
 
   if (left instanceof Structure || right instanceof Structure) {

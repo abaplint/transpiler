@@ -42,6 +42,33 @@ export async function runFiles(abap: ABAP, files: IFile[], options?: ITranspiler
   return "global.abap = abap;\n" + pre + res.objects[0].chunk.getCode();
 }
 
+// the databases runFilesPostgres created, dropped by dropPostgresDatabases once the
+// program has disconnected; left behind they pile up over runs, and the server slows
+// down and resets connections
+const createdPostgresDatabases: string[] = [];
+
+export async function dropPostgresDatabases() {
+  if (createdPostgresDatabases.length === 0) {
+    return;
+  }
+  const client = new PostgresDatabaseClient({
+    user: "postgres",
+    host: "localhost",
+    database: "postgres",
+    password: "postgres",
+    port: 5432,
+  });
+  await client.connect();
+  try {
+    while (createdPostgresDatabases.length > 0) {
+      const dbName = createdPostgresDatabases.pop()!;
+      await client.execute(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE);`);
+    }
+  } finally {
+    await client.disconnect();
+  }
+}
+
 export async function runFilesPostgres(abap: ABAP, files: IFile[]) {
   const memory = files.map(f => new abaplint.MemoryFile(f.filename, f.contents));
   const reg: abaplint.IRegistry = new abaplint.Registry().addFiles(memory);
@@ -59,6 +86,7 @@ export async function runFilesPostgres(abap: ABAP, files: IFile[]) {
     await abap.context.databaseConnections["DEFAULT"].connect();
     await abap.context.databaseConnections["DEFAULT"].execute(`CREATE DATABASE "${dbName}";`);
     await abap.context.databaseConnections["DEFAULT"].disconnect();
+    createdPostgresDatabases.push(dbName);
 
     abap.context.databaseConnections["DEFAULT"] = new PostgresDatabaseClient({
       user: "postgres",
