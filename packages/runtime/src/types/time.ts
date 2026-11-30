@@ -8,20 +8,27 @@ import {parse} from "../operators/_parse";
 export class Time implements ICharacter {
   private value: string;
   private readonly qualifiedName: string | undefined;
+  /** short text of a DDIC table field typed with a built-in type, DD03P-DDTEXT */
+  private readonly description: string | undefined;
 
-  public constructor(input?: {qualifiedName?: string}) {
+  public constructor(input?: {qualifiedName?: string, description?: string}) {
     this.clear();
     this.qualifiedName = input?.qualifiedName;
+    this.description = input?.description;
   }
 
   public clone(): Time {
-    const n = new Time({qualifiedName: this.qualifiedName});
+    const n = new Time({qualifiedName: this.qualifiedName, description: this.description});
     n.value = this.value;
     return n;
   }
 
   public getQualifiedName() {
     return this.qualifiedName;
+  }
+
+  public getDescription() {
+    return this.description;
   }
 
   public set(value: INumeric | ICharacter | Hex | string | number) {

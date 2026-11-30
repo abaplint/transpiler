@@ -26,14 +26,17 @@ export function int8Result(value: bigint): Integer8 {
 export class Integer8 {
   private value: bigint;
   private readonly qualifiedName: string | undefined;
+  /** short text of a DDIC table field typed with a built-in type, DD03P-DDTEXT */
+  private readonly description: string | undefined;
 
-  public constructor(input?: {qualifiedName?: string}) {
+  public constructor(input?: {qualifiedName?: string, description?: string}) {
     this.value = 0n;
     this.qualifiedName = input?.qualifiedName;
+    this.description = input?.description;
   }
 
   public clone(): Integer8 {
-    const n = new Integer8({qualifiedName: this.qualifiedName});
+    const n = new Integer8({qualifiedName: this.qualifiedName, description: this.description});
     // set without trigger checks and padding
     n.value = this.value;
     return n;
@@ -41,6 +44,10 @@ export class Integer8 {
 
   public getQualifiedName() {
     return this.qualifiedName;
+  }
+
+  public getDescription() {
+    return this.description;
   }
 
   public set(value: INumeric | ICharacter | Hex | string | number | bigint | Integer8 | Integer | Float | DecFloat34) {
