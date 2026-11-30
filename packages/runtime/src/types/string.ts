@@ -15,22 +15,29 @@ import {Float} from "./float";
 export class String implements ICharacter {
   private value: string;
   private readonly qualifiedName: string | undefined;
+  /** short text of a DDIC table field typed with a built-in type, DD03P-DDTEXT */
+  private readonly description: string | undefined;
   private readonly enumValues: readonly string[] | undefined;
 
-  public constructor(input?: {qualifiedName?: string, enumValues?: readonly string[]}) {
+  public constructor(input?: {qualifiedName?: string, description?: string, enumValues?: readonly string[]}) {
     this.value = "";
     this.qualifiedName = input?.qualifiedName;
+    this.description = input?.description;
     this.enumValues = input?.enumValues;
   }
 
   public clone(): String {
-    const n = new String({qualifiedName: this.qualifiedName, enumValues: this.enumValues});
+    const n = new String({qualifiedName: this.qualifiedName, description: this.description, enumValues: this.enumValues});
     n.value = this.value;
     return n;
   }
 
   public getQualifiedName() {
     return this.qualifiedName;
+  }
+
+  public getDescription() {
+    return this.description;
   }
 
   /** the name of the constant this value stands for, when the type is an enumerated type

@@ -13,21 +13,28 @@ export class Hex implements ICharacter {
   private value: string;
   private readonly length: number;
   private readonly qualifiedName: string | undefined;
+  /** short text of a DDIC table field typed with a built-in type, DD03P-DDTEXT */
+  private readonly description: string | undefined;
 
-  public constructor(input?: {length?: number, qualifiedName?: string}) {
+  public constructor(input?: {length?: number, qualifiedName?: string, description?: string}) {
     this.length = input?.length ? input?.length : 1;
     this.qualifiedName = input?.qualifiedName;
+    this.description = input?.description;
     this.clear();
   }
 
   public clone(): Hex {
-    const n = new Hex({length: this.length, qualifiedName: this.qualifiedName});
+    const n = new Hex({length: this.length, qualifiedName: this.qualifiedName, description: this.description});
     n.value = this.value;
     return n;
   }
 
   public getQualifiedName() {
     return this.qualifiedName;
+  }
+
+  public getDescription() {
+    return this.description;
   }
 
   public set(value: ICharacter | INumeric | string | number | Integer | Integer8 | Float | Hex | XString): Hex {

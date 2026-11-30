@@ -36,14 +36,17 @@ export class Float {
   private value: number;
   private integerCalculationType = false;
   private readonly qualifiedName: string | undefined;
+  /** short text of a DDIC table field typed with a built-in type, DD03P-DDTEXT */
+  private readonly description: string | undefined;
 
-  public constructor(input?: {qualifiedName?: string}) {
+  public constructor(input?: {qualifiedName?: string, description?: string}) {
     this.value = 0;
     this.qualifiedName = input?.qualifiedName;
+    this.description = input?.description;
   }
 
   public clone(): Float {
-    const n = new Float({qualifiedName: this.qualifiedName});
+    const n = new Float({qualifiedName: this.qualifiedName, description: this.description});
     n.value = this.value;
     return n;
   }
@@ -67,6 +70,10 @@ export class Float {
 
   public getQualifiedName() {
     return this.qualifiedName;
+  }
+
+  public getDescription() {
+    return this.description;
   }
 
   public set(value: INumeric | ICharacter | Hex | string | number) {

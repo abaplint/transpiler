@@ -21,6 +21,8 @@ export class HandleTable {
   "type": ${TranspileTypes.toTypeFunction(type, typeFactory)},
   "keyFields": ${JSON.stringify(obj.listKeys(reg))},
   "description": ${JSON.stringify(obj.getDescription())},
+  "tableCategory": ${JSON.stringify(obj.getTableCategory())},
+  "deliveryClass": ${JSON.stringify(obj.getDeliveryClass())},
 };`;
     const chunk = new Chunk(body);
     const helpers = typeFactory.finalize(chunk);
