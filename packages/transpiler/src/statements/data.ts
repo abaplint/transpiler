@@ -55,7 +55,7 @@ export class DataTranspiler implements IStatementTranspiler {
 
     let value = "";
     if (found.getValue() !== undefined && node.concatTokens().includes(" & ")) {
-      value = "\n" + traversal.setValues(found, Traversal.escapeNamespace(found.getName())!);
+      value = "\n" + traversal.setValues(found, this.variableName);
     } else {
       value = DataTranspiler.buildValue(node, this.variableName, traversal);
     }
