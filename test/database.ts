@@ -1,5 +1,5 @@
 import {expect} from "chai";
-import {AsyncFunction, runFiles as runRilesSqlite, runFilesHana, runFilesPostgres, runFilesSnowflake} from "./_utils";
+import {AsyncFunction, dropPostgresDatabases, runFiles as runRilesSqlite, runFilesHana, runFilesPostgres, runFilesSnowflake} from "./_utils";
 import {ABAP, MemoryConsole} from "../packages/runtime/src/";
 import {msag_escape, msag_zag_unit_test, tabl_t100xml, tabl_zrng, zquan, zt111, zt222} from "./_data";
 import {IFile} from "../packages/transpiler/src/types";
@@ -228,7 +228,11 @@ async function runAllDatabases(abap: ABAP,
   }
 
   if (settings === undefined || settings.postgres === undefined || settings.postgres === true) {
-    await run(await runFilesPostgres(abap, files));
+    try {
+      await run(await runFilesPostgres(abap, files));
+    } finally {
+      await dropPostgresDatabases();
+    }
     check();
   }
 
@@ -589,6 +593,7 @@ define view entity ZI_MSG as select from t100
       expect((await other("000")).rows.length).to.equal(1);
     } finally {
       await db.disconnect();
+      await dropPostgresDatabases();
     }
   });
 
@@ -2699,9 +2704,9 @@ WRITE / sy-dbcnt.`;
     });
   });
 
-  it("FOR ALL ENTRIES, UP TO with ORDER BY keeps the first rows of that order", async () => {
-    // ids 2, 4, 6, 8 match; ORDER BY id DESCENDING UP TO 2 is 8 and 6. This
-    // runtime's de-duplication then sorts the target, so they print ascending
+  it("FOR ALL ENTRIES, UP TO with ORDER BY PRIMARY KEY keeps the first rows of that order", async () => {
+    // ids 2, 4, 6, 8 match; ORDER BY PRIMARY KEY UP TO 2 is 2 and 4. FOR ALL
+    // ENTRIES only allows ORDER BY PRIMARY KEY, abaplint reports other orders
     const code = `
 DATA ls TYPE zdbw.
 DATA lt TYPE STANDARD TABLE OF zdbw WITH DEFAULT KEY.
@@ -2714,7 +2719,7 @@ DO 8 TIMES.
 ENDDO.
 APPEND 0 TO lt_keys.
 SELECT * FROM zdbw INTO TABLE lt UP TO 2 ROWS
-  FOR ALL ENTRIES IN lt_keys WHERE val = lt_keys-table_line ORDER BY id DESCENDING.
+  FOR ALL ENTRIES IN lt_keys WHERE val = lt_keys-table_line ORDER BY PRIMARY KEY.
 LOOP AT lt INTO ls.
   lv = ls-id.
   CONDENSE lv.
@@ -2724,7 +2729,7 @@ ENDLOOP.`;
       {filename: "zfoobar_database.prog.abap", contents: code},
       {filename: "zdbw.tabl.xml", contents: tabl_zdbw}];
     await runAllDatabases(abap, files, () => {
-      expect(abap.console.get().trimEnd()).to.equal("6\n8");
+      expect(abap.console.get().trimEnd()).to.equal("2\n4");
     });
   });
 
