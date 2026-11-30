@@ -123,7 +123,7 @@ export class MoveTranspiler implements IStatementTranspiler {
         || new TypeNameOrInfer().findTypeOrUndefined(typ, traversal)?.isGeneric() !== true) {
       return undefined;
     }
-    return new CorrespondingBodyTranspiler().transpile(typ, body, traversal, target.getCode());
+    return new CorrespondingBodyTranspiler().transpileGeneric(body, traversal, target.getCode());
   }
 
   // The calculation type of an arithmetic expression comes from its operands and the target

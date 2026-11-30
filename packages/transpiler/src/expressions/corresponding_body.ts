@@ -12,18 +12,12 @@ type mappingType = {
 
 export class CorrespondingBodyTranspiler {
 
-  /** genericTarget: code of the target the result is assigned to, used when the inferred type is generic,
-   *  the result then gets the runtime type of the target, eg. "ct = CORRESPONDING #( ... )" with
-   *  "CHANGING ct TYPE STANDARD TABLE" */
-  public transpile(typ: Nodes.ExpressionNode, body: Nodes.ExpressionNode, traversal: Traversal, genericTarget?: string): Chunk {
+  public transpile(typ: Nodes.ExpressionNode, body: Nodes.ExpressionNode, traversal: Traversal): Chunk {
 
     if (!(typ.get() instanceof Expressions.TypeNameOrInfer)) {
       throw new Error("CorrespondingBodyTranspiler, Expected TypeNameOrInfer");
     }
     const type = new TypeNameOrInfer().findType(typ, traversal);
-    if (genericTarget !== undefined && type.isGeneric() === true) {
-      return this.transpileGeneric(body, traversal, genericTarget);
-    }
     const {source, base, mapping} = this.parseBody(body, traversal);
     let target = traversal.toType(type);
     if (base !== undefined) {
@@ -59,8 +53,9 @@ export class CorrespondingBodyTranspiler {
     return ret;
   }
 
-  /** the type is only known at runtime, it is taken from the target, a table or a structure */
-  private transpileGeneric(body: Nodes.ExpressionNode, traversal: Traversal, genericTarget: string): Chunk {
+  /** the inferred type is generic, eg. "ct = CORRESPONDING #( ... )" with "CHANGING ct TYPE STANDARD TABLE":
+   *  the type is only known at runtime, it is taken from genericTarget, the code of the target, a table or a structure */
+  public transpileGeneric(body: Nodes.ExpressionNode, traversal: Traversal, genericTarget: string): Chunk {
     const {source, base, mapping} = this.parseBody(body, traversal);
 
     const ret = new Chunk();
