@@ -48,10 +48,13 @@ export class Integer implements INumeric {
   private constant: boolean = false;
   private integerCalculationType = true;
   private readonly qualifiedName: string | undefined;
+  /** short text of a DDIC table field typed with a built-in type, DD03P-DDTEXT */
+  private readonly description: string | undefined;
 
-  public constructor(input?: {qualifiedName?: string}) {
+  public constructor(input?: {qualifiedName?: string, description?: string}) {
     this.value = 0;
     this.qualifiedName = input?.qualifiedName;
+    this.description = input?.description;
   }
 
   /** ABAP determines the calculation type from the operand types, character-like operands raise it
@@ -69,8 +72,12 @@ export class Integer implements INumeric {
     return this.qualifiedName;
   }
 
+  public getDescription() {
+    return this.description;
+  }
+
   public clone(): Integer {
-    const n = new Integer({qualifiedName: this.qualifiedName});
+    const n = new Integer({qualifiedName: this.qualifiedName, description: this.description});
     // set without trigger checks and padding
     n.value = this.value;
     return n;

@@ -5,11 +5,20 @@ import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {parse} from "./_parse";
 import {asFloat, isFloatWithInteger8} from "./_float_integer8";
+import {checkDivisor, isPackedCalculation, packedResult, toDecimal} from "./_decfloat";
+import {divDecimal} from "../types/_decimal";
 
 export function div(left: INumeric | ICharacter | Integer8 | string | number, right: INumeric | Integer8 | ICharacter | string | number) {
   if (isFloatWithInteger8(left, right)) {
     return div(asFloat(left), asFloat(right));
   }
+  // before int8: p is above int8 in the calculation type, and the int8 branch takes the other operand as a whole number
+  if (isPackedCalculation(left, right)) {
+    const l = toDecimal(left);
+    const r = toDecimal(right);
+    return packedResult(checkDivisor(l, r) ? divDecimal(l, r) : r, 0);
+  }
+
   if (left instanceof Integer8 || right instanceof Integer8) {
     const l = left instanceof Integer8 ? left.get() : BigInt(parse(left));
     const r = right instanceof Integer8 ? right.get() : BigInt(parse(right));
