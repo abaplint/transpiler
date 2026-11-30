@@ -20,7 +20,7 @@ export class DataTranspiler implements IStructureTranspiler {
     for (const d of node.findDirectStatements(abaplint.Statements.Data)) {
       const subName = d.findFirstExpression(abaplint.Expressions.DefinitionName)?.concatTokens().toLowerCase();
       if (subName && topName) {
-        const component = Traversal.escapeNamespace(topName) + Traversal.componentAccess(subName);
+        const component = statement.getVariableName() + Traversal.componentAccess(subName);
         chunk.appendString(DataStatementTranspiler.buildValue(d, component, traversal));
       }
     }
