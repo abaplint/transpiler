@@ -12,6 +12,13 @@ export function div(left: INumeric | ICharacter | Integer8 | string | number, ri
   if (isFloatWithInteger8(left, right)) {
     return div(asFloat(left), asFloat(right));
   }
+  // before int8: p is above int8 in the calculation type, and the int8 branch takes the other operand as a whole number
+  if (isPackedCalculation(left, right)) {
+    const l = toDecimal(left);
+    const r = toDecimal(right);
+    return packedResult(checkDivisor(l, r) ? divDecimal(l, r) : r, 0);
+  }
+
   if (left instanceof Integer8 || right instanceof Integer8) {
     const l = left instanceof Integer8 ? left.get() : BigInt(parse(left));
     const r = right instanceof Integer8 ? right.get() : BigInt(parse(right));
@@ -31,12 +38,6 @@ export function div(left: INumeric | ICharacter | Integer8 | string | number, ri
       div = r > 0n ? div - 1n : div + 1n;
     }
     return int8Result(div);
-  }
-
-  if (isPackedCalculation(left, right)) {
-    const l = toDecimal(left);
-    const r = toDecimal(right);
-    return packedResult(checkDivisor(l, r) ? divDecimal(l, r) : r, 0);
   }
 
   const l = parse(left);

@@ -56,6 +56,24 @@ describe("Operators - packed calculation type", () => {
     expect((abap.operators.div(n, 2) as any).toFixed(0)).to.equal("-4");
   });
 
+  // p is above int8 in the calculation type; the int8 branch ran first and took
+  // the p as a whole number, BigInt(7.5) threw a RangeError
+  it("/ and DIV with an int8 operand, values from a system", () => {
+    const p = new abap.types.Packed({length: 8, decimals: 1}).set("7.5");
+    const two = new abap.types.Integer8().set(2);
+    const target = new abap.types.Packed({length: 8, decimals: 1});
+    expect(target.set(abap.operators.divide(p, two) as any).toFixed(1)).to.equal("3.8");
+    expect(target.set(abap.operators.div(p, two) as any).toFixed(1)).to.equal("3.0");
+    const half = new abap.types.Packed({length: 8, decimals: 1}).set("0.5");
+    const seven = new abap.types.Integer8().set(7);
+    expect(target.set(abap.operators.divide(seven, half) as any).toFixed(1)).to.equal("14.0");
+    expect(target.set(abap.operators.div(seven, half) as any).toFixed(1)).to.equal("14.0");
+    const fs = new abap.types.FieldSymbol();
+    fs.assign(p);
+    expect(target.set(abap.operators.divide(fs as any, two) as any).toFixed(1)).to.equal("3.8");
+    expect(() => abap.operators.divide(p, new abap.types.Integer8())).to.throw("CX_SY_ZERODIVIDE");
+  });
+
   it("two packed with decimals", () => {
     const a = new abap.types.Packed({length: 8, decimals: 2}).set("1.10");
     const b = new abap.types.Packed({length: 8, decimals: 2}).set("2.20");

@@ -16,6 +16,16 @@ export function divide(left: INumeric | ICharacter | Integer8 | string | number,
     const r = toDecimal(right);
     return decFloat34Result(checkDivisor(l, r) ? divideDecimal(l, r) : r);
   }
+  if (isPackedCalculation(left, right)) {
+    // before int8: p is above int8 in the calculation type, and the int8 branch takes the other operand as a whole number
+    // a system computes the quotient in the precision of the target; the 34 significant
+    // digits of the intermediate are enough for the target's set( ) to round exactly
+    const l = toDecimal(left);
+    const r = toDecimal(right);
+    const quotient = checkDivisor(l, r) ? divideDecimal(l, r) : r;
+    return packedResult(quotient, 0);
+  }
+
   if (left instanceof Integer8 || right instanceof Integer8) {
     if (isFloatWithInteger8(left, right)) {
       return divide(asFloat(left), asFloat(right));
@@ -30,15 +40,6 @@ export function divide(left: INumeric | ICharacter | Integer8 | string | number,
       }
     }
     return int8Result(l / r);
-  }
-
-  if (isPackedCalculation(left, right)) {
-    // a system computes the quotient in the precision of the target; the 34 significant
-    // digits of the intermediate are enough for the target's set( ) to round exactly
-    const l = toDecimal(left);
-    const r = toDecimal(right);
-    const quotient = checkDivisor(l, r) ? divideDecimal(l, r) : r;
-    return packedResult(quotient, 0);
   }
 
   const r = parse(right);
