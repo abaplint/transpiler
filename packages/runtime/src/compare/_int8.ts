@@ -5,7 +5,7 @@ import {Float, Hex, HexUInt8, Integer8, Packed} from "../types";
  * int8 like in a move (the last eight bytes, signed), not through a number,
  * which would lose precision above 2^53. Text with decimals, eg. '1.5', is
  * converted to int8 as in a move, rounding half away from zero */
-export function int8Operand(value: any): bigint {
+function int8Operand(value: any): bigint {
   if (value instanceof Integer8) {
     return value.get();
   } else if (value instanceof Hex || value instanceof HexUInt8) {
