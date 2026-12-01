@@ -23,7 +23,7 @@ import {CharacterFactory} from "./character_factory";
 import {ABAPEventing} from "./abap_eventing";
 import {isLineNotFound} from "./is_line_not_found";
 import {parametersCall} from "./parameters_call";
-import {alphaIn, alphaOut} from "./alpha";
+import {alphaIn} from "./alpha";
 import {DatasetHost} from "./dataset/dataset";
 import {throwRefIsInitial} from "./throw_error";
 
@@ -83,7 +83,6 @@ export class ABAP {
   public dynamicCallLookup = dynamicCallLookup;
   public parametersCall = parametersCall;
   public eventing = new ABAPEventing();
-  public alphaOut = alphaOut;
   public alphaIn = alphaIn;
   public throwRefIsInitial = throwRefIsInitial;
 

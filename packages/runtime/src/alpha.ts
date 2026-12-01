@@ -2,11 +2,6 @@ import {Character, String} from "./types";
 import {ICharacter} from "./types/_character";
 import {INumeric} from "./types/_numeric";
 
-export function alphaOut(source: ICharacter | INumeric): string {
-  const txt: string = source.get() + "";
-  return txt.replace(/^0+/, "");
-}
-
 /** ALPHA = OUT in a string template: a text of digits loses its leading blanks and zeros,
  * all zeros give "0", any other text is kept; the result keeps the length of the source,
  * padded with blanks on the right */
