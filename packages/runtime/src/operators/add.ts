@@ -4,7 +4,7 @@ import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {String} from "../types/string";
 import {parse} from "./_parse";
-import {asFloat, isFloatWithInteger8} from "./_float_integer8";
+import {asFloat, int8Value, isFloatWithInteger8} from "./_float_integer8";
 import {decFloat34Result, isDecFloat34Operand, isPackedCalculation, packedDecimals, packedResult, toDecimal} from "./_decfloat";
 import {addDecimal} from "../types/_decimal";
 import {packedCalculation} from "./_packed";
@@ -30,13 +30,9 @@ export function add(left: INumeric | ICharacter | string | number | Float | Inte
     return decFloat34Result(addDecimal(toDecimal(left), toDecimal(right)));
   }
   // a field symbol on a p is looked through here, before the int8 branch takes its operand as an integer
-  if (left instanceof Packed || right instanceof Packed
-      || (left instanceof FieldSymbol && left.getPointer() instanceof Packed)
-      || (right instanceof FieldSymbol && right.getPointer() instanceof Packed)) {
-    const packed = packedCalculation("+", left, right);
-    if (packed !== undefined) {
-      return packed;
-    }
+  if (isPackedCalculation(left, right)) {
+    return packedCalculation("+", left, right)
+      ?? packedResult(addDecimal(toDecimal(left), toDecimal(right)), packedDecimals(left, right));
   }
   if (typeof left === "number" && typeof right === "number"
       && Number.isInteger(left) && Number.isInteger(right)) {
@@ -58,14 +54,8 @@ export function add(left: INumeric | ICharacter | string | number | Float | Inte
     return Integer.arithmeticResult(Number.parseInt(left.get(), 10) + Number.parseInt(right.get(), 10)).clearIntegerCalculationType();
   } else if (isFloatWithInteger8(left, right)) {
     return add(asFloat(left), asFloat(right));
-  } else if (left instanceof Integer8) {
-    if (right instanceof Integer8) {
-      return int8Result(left.get() + right.get());
-    } else {
-      return int8Result(left.get() + BigInt(parse(right as any)));
-    }
-  } else if (right instanceof Integer8) {
-    return int8Result(BigInt(parse(left as any)) + right.get());
+  } else if (left instanceof Integer8 || right instanceof Integer8) {
+    return int8Result(int8Value(left) + int8Value(right));
   }
 
   if (left instanceof FieldSymbol) {
@@ -80,10 +70,6 @@ export function add(left: INumeric | ICharacter | string | number | Float | Inte
       throw new Error("GETWA_NOT_ASSIGNED");
     }
     return add(left, right.getPointer());
-  }
-
-  if (isPackedCalculation(left, right)) {
-    return packedResult(addDecimal(toDecimal(left), toDecimal(right)), packedDecimals(left, right));
   }
 
   const ret = new Float().set(parse(left) + parse(right));

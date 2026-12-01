@@ -4,7 +4,7 @@ import {Integer, Integer8} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {parse} from "./_parse";
-import {asFloat, isFloatWithInteger8} from "./_float_integer8";
+import {asFloat, int8Value, int8ZeroDivisor, isFloatWithInteger8} from "./_float_integer8";
 import {checkDivisor, isPackedCalculation, packedResult, toDecimal} from "./_decfloat";
 import {divDecimal} from "../types/_decimal";
 
@@ -20,14 +20,11 @@ export function div(left: INumeric | ICharacter | Integer8 | string | number, ri
   }
 
   if (left instanceof Integer8 || right instanceof Integer8) {
-    const l = left instanceof Integer8 ? left.get() : BigInt(parse(left));
-    const r = right instanceof Integer8 ? right.get() : BigInt(parse(right));
-    if (r === 0n) {
-      if (l === 0n) {
-        return new Integer8().set(0n);
-      } else {
-        throwError("CX_SY_ZERODIVIDE");
-      }
+    const l = int8Value(left);
+    const r = int8Value(right);
+    const zero = int8ZeroDivisor(l, r);
+    if (zero !== undefined) {
+      return zero;
     }
     // DIV leaves a remainder that is never negative, 0 <= l - r * div < |r|,
     // so a truncated quotient moves down for a positive divisor and up for

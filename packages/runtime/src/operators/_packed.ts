@@ -15,8 +15,8 @@ function whole(operand: unknown): bigint | undefined {
 
 /** "+", "-", "*" and MOD where one operand is p and the other is p, i or int8: the calculation
  * type is p and the result is exact, so it is computed on the scaled BigInt values and not
- * through a double. Returns undefined for any other pair of operands; the callers ask first
- * whether an operand is a p, so that other operands do not come here */
+ * through a double. Returns undefined for any other pair of operands; the callers ask
+ * isPackedCalculation( ) first, so at least one operand is a p */
 export function packedCalculation(operator: "+" | "-" | "*" | "MOD", left: unknown, right: unknown): Packed | undefined {
   if (left instanceof FieldSymbol) {
     left = left.getPointer();
@@ -26,9 +26,6 @@ export function packedCalculation(operator: "+" | "-" | "*" | "MOD", left: unkno
   }
   const leftPacked = left instanceof Packed;
   const rightPacked = right instanceof Packed;
-  if (leftPacked === false && rightPacked === false) {
-    return undefined;
-  }
   let lv = leftPacked ? (left as Packed).getScaled() : whole(left);
   let rv = rightPacked ? (right as Packed).getScaled() : whole(right);
   if (lv === undefined || rv === undefined) {
