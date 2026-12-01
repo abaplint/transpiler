@@ -290,7 +290,7 @@ export class SourceTranspiler implements IExpressionTranspiler {
         if (inferType === undefined) {
           throw new Error("transpiler: REF # todo, lookupInferred, " + node.concatTokens());
         }
-        if (!(inferType instanceof BasicTypes.DataReference)) {
+        if (!(inferType instanceof BasicTypes.DataReference) && !(inferType instanceof BasicTypes.VoidType)) {
           throw new Error("transpiler: REF # unexpected type");
         }
         const typ = traversal.toType(inferType);
