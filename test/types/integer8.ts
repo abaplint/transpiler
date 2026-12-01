@@ -1081,4 +1081,20 @@ START-OF-SELECTION.
     await f(abap);
     expect(abap.console.getTrimmed()).to.equal("eq 1.5\neq 1.4");
   });
+  it("int8 compared with a field symbol on a p with decimals: exact, in calculation type p", async () => {
+    const code = `
+    DATA i8 TYPE int8 VALUE 1.
+    DATA p TYPE p LENGTH 10 DECIMALS 2 VALUE '1.40'.
+    FIELD-SYMBOLS <fs> TYPE any.
+    ASSIGN p TO <fs>.
+    IF <fs> > i8. WRITE / 'fs gt'. ENDIF.
+    IF i8 < <fs>. WRITE / 'lt fs'. ENDIF.
+    IF <fs> = i8. WRITE / 'eq'. ENDIF.
+    IF <fs> < i8. WRITE / 'fs lt'. ENDIF.
+    IF i8 > <fs>. WRITE / 'gt fs'. ENDIF.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed()).to.equal("fs gt\nlt fs");
+  });
 });

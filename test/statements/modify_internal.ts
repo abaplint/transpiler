@@ -506,4 +506,29 @@ WRITE / ls-plain.`;
     expect(abap.console.get()).to.equal("0\n55\n200");
   });
 
+  it("MODIFY changes a component of a sorted secondary key, the key finds the row by its new value", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         a TYPE i,
+         b TYPE i,
+       END OF ty_row.
+DATA tab TYPE STANDARD TABLE OF ty_row WITH DEFAULT KEY WITH NON-UNIQUE SORTED KEY k COMPONENTS b.
+DATA row TYPE ty_row.
+row-a = 1. row-b = 10. APPEND row TO tab.
+row-a = 2. row-b = 20. APPEND row TO tab.
+row-a = 3. row-b = 30. APPEND row TO tab.
+READ TABLE tab INTO row WITH KEY k COMPONENTS b = 20.
+row-b = 25.
+MODIFY tab FROM row INDEX 1 TRANSPORTING b.
+READ TABLE tab TRANSPORTING NO FIELDS WITH KEY k COMPONENTS b = 25.
+WRITE / sy-subrc.
+LOOP AT tab INTO row USING KEY k.
+  WRITE / row-a.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n2\n1\n3");
+  });
+
 });
