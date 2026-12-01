@@ -173,7 +173,7 @@ export class LoopTranspiler implements IStructureTranspiler {
       const workArea = level?.workArea;
       const wrapped = new Chunk();
       if (workArea) {
-        wrapped.appendString(`abap.statements.atMask(${workArea}, "");\n`);
+        wrapped.appendString(`abap.atMask(${workArea}, "");\n`);
       }
       wrapped.appendChunk(body);
       if (workArea) {

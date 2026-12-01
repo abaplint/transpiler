@@ -26,7 +26,7 @@ export class AtTranspiler implements IStructureTranspiler {
     }
 
     // the control key is the component and every component left of it
-    const same = (a: string) => `abap.statements.atSameKey(${a}, ${loopTarget}, ${key})`;
+    const same = (a: string) => `abap.atSameKey(${a}, ${loopTarget}, ${key})`;
 
     if (concat?.startsWith("AT NEW ")) {
       ret.appendString(`if (${previous} === undefined || ${same(previous!)} === false) {\n`);
@@ -59,7 +59,7 @@ export class AtTranspiler implements IStructureTranspiler {
     const ret = new Chunk();
     const workArea = level?.workArea;
     if (workArea) {
-      ret.appendString(`abap.statements.atMask(${workArea}, ${key});\n`);
+      ret.appendString(`abap.atMask(${workArea}, ${key});\n`);
     }
     const before = level?.key;
     if (level) {

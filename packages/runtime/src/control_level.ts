@@ -1,14 +1,13 @@
-import {eq} from "../compare";
-import {add} from "../operators";
-import {Character, Date, DecFloat34, FieldSymbol, Float, Integer, Integer8, Numc, Packed, Structure, Time} from "../types";
+import {eq} from "./compare";
+import {Character, Date, FieldSymbol, Numc, Structure, Time} from "./types";
 
-// Control level processing, AT NEW / AT END OF / AT FIRST / AT LAST and SUM inside LOOP AT itab
+// Control level processing, AT NEW / AT END OF / AT FIRST / AT LAST inside LOOP AT itab
 
-type Leaf = {path: string, value: any};
+export type Leaf = {path: string, value: any};
 
 /** the elementary components of a row in their order, "a-b" for a component of a substructure; fields of an
  *  include that the structure also links at its top level are listed once */
-function leaves(row: any): Leaf[] {
+export function leaves(row: any): Leaf[] {
   const ret: Leaf[] = [];
   const seen = new Set<any>();
   const walk = (value: any, path: string) => {
@@ -84,43 +83,6 @@ export function atMask(workArea: any, comp: string) {
       (value as any).value = "*".repeat(value instanceof Numc ? value.getLength() : value instanceof Date ? 8 : 6);
     } else if (typeof value?.clear === "function") {
       value.clear();
-    }
-  }
-}
-
-function isNumeric(value: any) {
-  return value instanceof Integer || value instanceof Integer8 || value instanceof Packed
-    || value instanceof Float || value instanceof DecFloat34;
-}
-
-/** SUM: the numeric components of the rows of the current control level, put into the work area. rows: the rows the
- *  LOOP reads, in its order; current: the row of this pass; comp: the control key of the AT block, undefined in AT FIRST,
- *  AT LAST and outside AT (then all rows are added) */
-export function sum(workArea: any, rows: readonly any[], current: any, comp?: string) {
-  let from = 0;
-  let to = rows.length - 1;
-  if (comp !== undefined && comp.trim() !== "") {
-    const at = rows.indexOf(current);
-    if (at >= 0) {
-      from = at;
-      to = at;
-      while (from > 0 && atSameKey(rows[from - 1], current, comp)) {
-        from--;
-      }
-      while (to < rows.length - 1 && atSameKey(rows[to + 1], current, comp)) {
-        to++;
-      }
-    }
-  }
-  const target = leaves(workArea);
-  const numeric = target.map((l, i) => isNumeric(l.value) ? i : -1).filter(i => i >= 0);
-  for (const i of numeric) {
-    target[i].value.clear();
-  }
-  for (let r = from; r <= to; r++) {
-    const values = leaves(rows[r]);
-    for (const i of numeric) {
-      target[i].value.set(add(target[i].value, values[i].value));
     }
   }
 }
