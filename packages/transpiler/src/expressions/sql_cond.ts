@@ -350,7 +350,6 @@ export class SQLCondTranspiler implements IExpressionTranspiler {
       const component = children[i + 1];
       // the component selector is the token Dash; a minus sign is arithmetic
       if (!(dash instanceof abaplint.Nodes.TokenNode)
-          || dash.getFirstToken().getStr() !== "-"
           || !(dash.getFirstToken() instanceof abaplint.Tokens.Dash)
           || !(component instanceof abaplint.Nodes.ExpressionNode)
           || !(component.get() instanceof abaplint.Expressions.SQLFieldName)) {

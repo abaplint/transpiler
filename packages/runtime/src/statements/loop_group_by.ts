@@ -24,14 +24,12 @@ function deref(value: any): any {
 }
 
 /** the value of a key as a string, equal keys give equal strings */
-function serialize(value: any, skip?: Set<string>): string {
+function serialize(value: any): string {
   value = deref(value);
   if (value instanceof Structure) {
     const parts: string[] = [];
     for (const [name, component] of Object.entries(value.get())) {
-      if (skip?.has(name) !== true) {
-        parts.push(name + ":" + serialize(component));
-      }
+      parts.push(name + ":" + serialize(component));
     }
     return "{" + parts.join(",") + "}";
   }
@@ -69,14 +67,8 @@ export class GroupBy {
       value = deref(key).clone();
     }
 
-    const skip = new Set<string>();
-    if (this.size !== undefined) {
-      skip.add(this.size);
-    }
-    if (this.index !== undefined) {
-      skip.add(this.index);
-    }
-    const serialized = serialize(value, skip);
+    // GROUP SIZE and GROUP INDEX components are initial here, so they never split a group
+    const serialized = serialize(value);
 
     let group = this.lookup.get(serialized);
     if (group === undefined) {
