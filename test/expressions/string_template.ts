@@ -108,6 +108,50 @@ describe("Running expressions - String templates", () => {
     expect(abap.console.get()).to.equal("n = 5.00");
   });
 
+  it("int8 DECIMALS preserves all integer digits", async () => {
+    const code = `
+    DATA n TYPE int8 VALUE -1234.
+    DATA places TYPE i VALUE 2.
+    WRITE / |{ n DECIMALS = places }|.
+    WRITE / |{ n DECIMALS = 0 }|.
+    n = '9007199254740993'.
+    WRITE / |{ n DECIMALS = 14 }|.
+    WRITE / |{ n STYLE = SCIENTIFIC DECIMALS = 2 }|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("-1234.00\n-1234\n9007199254740993.00000000000000\n9.01E+15");
+  });
+
+  it("int8 DECIMALS scales and rounds for a negative count", async () => {
+    const code = `
+    DATA n TYPE int8.
+    DATA places TYPE i VALUE -1.
+    n = '-90071992547409935'.
+    WRITE / |{ n DECIMALS = places }|.
+    places = -20.
+    WRITE / |{ n DECIMALS = places }|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("-9007199254740994\n0");
+  });
+
+  it("int8 DECIMALS rejects more than 14 places", async () => {
+    const code = `
+    DATA n TYPE int8.
+    DATA places TYPE i VALUE 15.
+    WRITE |{ n DECIMALS = places }|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+      expect.fail();
+    } catch (e) {
+      expect(e).to.be.instanceOf(RangeError);
+    }
+  });
+
   it("float DECIMALS", async () => {
     const code = `
     DATA f TYPE f.
