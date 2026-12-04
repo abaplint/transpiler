@@ -118,6 +118,8 @@ export function createData(target: DataReference | FieldSymbol, options?: ICreat
       target.assign(new DecFloat16());
     } else if (options.refTo === true) {
       createDataRefTo(target, options.name);
+    } else if (name === "DECFLOAT34") {
+      target.assign(new DecFloat34());
     } else {
       throwError("CX_SY_CREATE_DATA_ERROR");
     }
