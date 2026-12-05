@@ -122,4 +122,73 @@ describe("Output layout", () => {
     const layout = new OutputLayout(reg, new Map([["zapp.prog.abap", "project"]]));
     expect(() => layout.file({type: "PROG", name: "ZAPP"}, "../init.mjs")).to.throw("Invalid output filename");
   });
+
+  describe("objects generated from SPRX", () => {
+    const sprx = `<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_SPRX" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <PROXY_HEADER><item><OBJECT>INTF</OBJECT><OBJ_NAME>ZIF_DEMO_PROXY</OBJ_NAME></item></PROXY_HEADER>
+   <PROXY_DATA>
+    <item><OBJECT>INTF</OBJECT><OBJ_NAME>ZIF_DEMO_PROXY</OBJ_NAME><R3_TYPE>INTF</R3_TYPE><R3_NAME>ZIF_DEMO_PROXY</R3_NAME></item>
+   </PROXY_DATA>
+  </asx:values>
+ </asx:abap>
+</abapGit>`;
+    const clas = `CLASS zcl_demo DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    INTERFACES zif_demo_proxy.
+ENDCLASS.
+CLASS zcl_demo IMPLEMENTATION.
+ENDCLASS.`;
+    const lib = "CLASS zcl_lib DEFINITION PUBLIC. ENDCLASS. CLASS zcl_lib IMPLEMENTATION. ENDCLASS.";
+    const intf = {type: "INTF", name: "ZIF_DEMO_PROXY"};
+
+    function build(sprxFolder: string) {
+      const reg = new abaplint.Registry();
+      reg.addDependency(new abaplint.MemoryFile("zcl_lib.clas.abap", lib));
+      const sprxFile = new abaplint.MemoryFile("intfzif_demo_proxy.sprx.xml", sprx);
+      if (sprxFolder === "project") {
+        reg.addFile(sprxFile);
+      } else {
+        reg.addDependency(sprxFile);
+      }
+      reg.addFile(new abaplint.MemoryFile("zcl_demo.clas.abap", clas));
+      reg.parse();
+      const folders = new Map([
+        ["zcl_lib.clas.abap", "lib"],
+        ["intfzif_demo_proxy.sprx.xml", sprxFolder],
+        ["zcl_demo.clas.abap", "project"]]);
+      return {reg, folders};
+    }
+
+    it("puts an object generated from a project SPRX file in project", () => {
+      const {reg, folders} = build("project");
+      expect(reg.getObject("INTF", "ZIF_DEMO_PROXY")).to.not.equal(undefined);
+      const layout = new OutputLayout(reg, folders);
+      expect(layout.file(intf, "x.mjs")).to.equal("project/x.mjs");
+      expect(layout.sourceModule("zif_demo_proxy.intf.abap")).to.equal("project/zif_demo_proxy.intf.mjs");
+    });
+
+    it("puts an object generated from a library SPRX file in that library", () => {
+      const {reg, folders} = build("lib");
+      const layout = new OutputLayout(reg, folders);
+      expect(layout.file(intf, "x.mjs")).to.equal("lib/x.mjs");
+      expect(layout.sourceModule("zif_demo_proxy.intf.abap")).to.equal("lib/zif_demo_proxy.intf.mjs");
+    });
+
+    it("transpiles and imports the generated object", async () => {
+      const {reg, folders} = build("lib");
+      const output = await new Transpiler().run(reg, undefined, folders);
+      expect(output.objects.some(file => file.filename === "lib/zif_demo_proxy.intf.mjs")).to.equal(true);
+      expect(output.objects.find(file => file.filename === "project/zcl_demo.clas.mjs")?.chunk.getCode())
+        .to.contain('IMPLEMENTED_INTERFACES = ["ZIF_DEMO_PROXY"]');
+      expect(output.initializationScript).to.contain("lib/zif_demo_proxy.intf.mjs");
+    });
+
+    it("still rejects objects owned by no folder", () => {
+      const reg = new abaplint.Registry().addFile(new abaplint.MemoryFile("zapp.prog.abap", ""));
+      expect(() => new OutputLayout(reg, new Map())).to.throw("Missing output ownership for PROG ZAPP");
+    });
+  });
 });
