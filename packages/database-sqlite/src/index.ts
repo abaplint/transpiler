@@ -172,7 +172,7 @@ export class SQLiteDatabaseClient implements DB.DatabaseClient {
     if (options.forUpdate === true) {
       throw new Error("SELECT SINGLE FOR UPDATE, not supported by sqlite, there are no row locks");
     }
-    let res: undefined | QueryExecResult[] = undefined;
+    let res: undefined | QueryExecResult[];
 
     options.select = options.select.replace(/ UP TO (\d+) ROWS(.*)/i, "$2 LIMIT $1");
     if (options.primaryKey) {

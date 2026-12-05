@@ -38,7 +38,7 @@ export function find(input: ICharacter | Table, options: IFindOptions) {
     sectionLength = sectionLength * 2;
   }
 
-  let s: ICharacter | string | RegExp = "";
+  let s: ICharacter | string | RegExp;
   if (options.find) {
     s = options.find;
     if (s instanceof Character) {

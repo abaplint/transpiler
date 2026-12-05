@@ -25,6 +25,7 @@ import {isLineNotFound} from "./is_line_not_found";
 import {parametersCall} from "./parameters_call";
 import {alphaIn} from "./alpha";
 import {DatasetHost} from "./dataset/dataset";
+import {throwRefIsInitial} from "./throw_error";
 
 export {RFC, types, DB, MemoryConsole};
 export type {DatasetHost, DatasetHandle, DatasetMode} from "./dataset/dataset";
@@ -83,6 +84,7 @@ export class ABAP {
   public parametersCall = parametersCall;
   public eventing = new ABAPEventing();
   public alphaIn = alphaIn;
+  public throwRefIsInitial = throwRefIsInitial;
 
   public IntegerFactory = IntegerFactory;
   public CharacterFactory = CharacterFactory;

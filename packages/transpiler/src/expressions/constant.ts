@@ -37,7 +37,7 @@ export class ConstantTranspiler implements IExpressionTranspiler {
   private handleInteger(int: Nodes.ExpressionNode, traversal: Traversal): Chunk {
     const concat = ConstantTranspiler.normalizeInteger(int.concatTokens());
     const parsed = Number.parseInt(concat, 10);
-    let code = "";
+    let code: string;
     if (concat.length > 18) {
       // its potentially larger than Number.MAX_SAFE_INTEGER
       // https://stackoverflow.com/questions/1379934/large-numbers-erroneously-rounded-in-javascript
