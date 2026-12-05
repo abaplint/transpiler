@@ -46,7 +46,7 @@ export class EndMethodTranspiler implements IStatementTranspiler {
       return "";
     }
 
-    let methodDef: abaplint.IMethodDefinition | undefined = undefined;
+    let methodDef: abaplint.IMethodDefinition | undefined;
     if (methodName.includes("~")) {
       const split = methodName.split("~");
       const classDef = traversal.findInterfaceDefinition(split[0], scope);

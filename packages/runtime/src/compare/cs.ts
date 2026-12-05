@@ -6,7 +6,7 @@ import {ABAP} from "..";
 declare const abap: ABAP;
 
 export function cs(left: number | string | ICharacter | INumeric, right: string | ICharacter): boolean {
-  let l = "";
+  let l: string;
   if (typeof left === "number" || typeof left === "string") {
     l = left.toString();
   } else {
@@ -14,7 +14,7 @@ export function cs(left: number | string | ICharacter | INumeric, right: string 
   }
   l = l.toUpperCase();
 
-  let r = "";
+  let r: string;
   if (typeof right === "string") {
     r = right.toString();
   } else if (right instanceof Character) {

@@ -12,7 +12,7 @@ export function ca(left: number | string | ICharacter | INumeric | Structure, ri
     return ca(left, right.getPointer());
   }
 
-  let l = "";
+  let l: string;
   if (typeof left === "number" || typeof left === "string") {
     l = left.toString();
   } else if (left instanceof Structure) {
@@ -24,7 +24,7 @@ export function ca(left: number | string | ICharacter | INumeric | Structure, ri
     l = " ";
   }
 
-  let r = "";
+  let r: string;
   if (typeof right === "string") {
     r = right.toString();
   } else {

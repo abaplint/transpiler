@@ -3819,7 +3819,7 @@ LOOP AT lt_result INTO DATA(lv_id).
 ENDLOOP.
 CLEAR lt_result.
 lv = 15.
-SELECT id FROM zdbw GROUP BY id HAVING MAX( val ) > lv INTO TABLE @lt_result.
+SELECT id FROM zdbw INTO TABLE lt_result GROUP BY id HAVING MAX( val ) > lv.
 LOOP AT lt_result INTO lv_id.
   WRITE / lv_id.
 ENDLOOP.`;

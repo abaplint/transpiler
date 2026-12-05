@@ -88,6 +88,7 @@ const defaultAllowedObjectTypes = [
 export const config: IConfig = {
   "global": {
     "files": "/**/*.*",
+    "skipDependencyProcedures": false,
   },
   "syntax": {
     "version": Version.OpenABAP,
