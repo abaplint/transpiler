@@ -140,8 +140,8 @@ export class LoopTranspiler implements IStructureTranspiler {
 
     const ret = new Chunk();
     let pre = "";
-    let atFirst: Chunk | undefined = undefined;
-    let atLast: Chunk | undefined = undefined;
+    let atFirst: Chunk | undefined;
+    let atLast: Chunk | undefined;
     let atLastFlag = "";
     let loopStatement: abaplint.Nodes.StatementNode | undefined = undefined;
     let previous = "";

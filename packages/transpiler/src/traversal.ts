@@ -540,7 +540,7 @@ export class Traversal {
 
     for (const a of def.getAttributes()?.getConstants() || []) {
       const type = this.toType(a.getType());
-      let runtime = "";
+      let runtime: string;
       switch (a.getVisibility()) {
         case abaplint.Visibility.Private:
           runtime = "I";

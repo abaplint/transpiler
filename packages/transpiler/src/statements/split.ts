@@ -12,7 +12,7 @@ export class SplitTranspiler implements IStatementTranspiler {
     const source = traversal.traverse(sources[0]).getCode();
     const at = traversal.traverse(sources[1]).getCode();
 
-    let to = "";
+    let to: string;
     const table = node.findExpressionAfterToken("TABLE");
     if (table) {
       const target = traversal.traverse(node.findDirectExpression(abaplint.Expressions.Target)).getCode();

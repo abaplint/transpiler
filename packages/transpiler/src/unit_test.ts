@@ -53,7 +53,7 @@ async function run() {
         continue;
       }
 
-      let files: readonly abaplint.ABAPFile[] = [];
+      let files: readonly abaplint.ABAPFile[];
       if (obj instanceof abaplint.Objects.Class) {
         const hasTestFile = obj.getFiles().some(f => { return f.getFilename().includes(".testclasses."); });
         if (hasTestFile === true) {
@@ -167,8 +167,8 @@ ${RUNNER_EXIT}`;
         continue;
       }
 
-      let files: readonly abaplint.ABAPFile[] = [];
-      let filename = "";
+      let files: readonly abaplint.ABAPFile[];
+      let filename: string;
       if (obj instanceof abaplint.Objects.Class) {
         const hasTestFile = obj.getFiles().some(f => { return f.getFilename().includes(".testclasses."); });
         if (hasTestFile === false) {

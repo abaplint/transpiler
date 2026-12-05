@@ -56,7 +56,7 @@ export class HexUInt8 implements ICharacter {
   }
 
   public set(value: ICharacter | INumeric | string | number | Integer | Integer8 | Float | Hex | XString): HexUInt8 {
-    let hexString = "";
+    let hexString: string;
     if (typeof value === "string") {
       hexString = value;
       if (hexString.length < this.length * 2) {

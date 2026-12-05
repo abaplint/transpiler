@@ -14,7 +14,7 @@ export function strlen(input: {val: ICharacter | FieldSymbol | string}): Integer
     source = input.val;
   }
 
-  let str = "";
+  let str: string;
   if (typeof source === "string") {
     str = source;
   } else if (source instanceof Character) {

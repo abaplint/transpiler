@@ -8,7 +8,7 @@ export function match(input: {val: ICharacter | string, regex?: ICharacter | str
   if (regexInput === undefined) {
     throw new Error("match() requires either regex or pcre parameter");
   }
-  let reg = "";
+  let reg: string;
   if (typeof regexInput === "string") {
     reg = regexInput;
   } else {

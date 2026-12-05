@@ -41,7 +41,7 @@ export class SetHandlerTranspiler implements IStatementTranspiler {
       }
     }
 
-    let f: string | undefined = undefined;
+    let f: string | undefined;
     const forExpression = node.findExpressionAfterToken("FOR");
     if (forExpression?.get() instanceof abaplint.Expressions.Source) {
       f = new SourceTranspiler().transpile(forExpression, traversal).getCode();
