@@ -14,8 +14,8 @@ function compare(a: any, b: any, input: {component: string, descending?: boolean
   const componentName = input.component;
   const descending = input.descending;
 
-  let vala: any = undefined;
-  let valb: any = undefined;
+  let vala: any;
+  let valb: any;
 
   if (componentName === "table_line") {
     vala = a.get();

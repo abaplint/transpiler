@@ -31,7 +31,7 @@ export function substringOccurrence(input: ISubstringSearchInput): {val: string,
     source = input.val;
   }
 
-  let val = "";
+  let val: string;
   if (typeof source === "string") {
     val = source;
   } else if (source instanceof Character) {

@@ -105,7 +105,7 @@ function parseManifest(contents: string): IManifest {
   try {
     parsed = JSON.parse(contents);
   } catch (error) {
-    throw new Error("Invalid incremental output manifest JSON: " + String(error));
+    throw new Error("Invalid incremental output manifest JSON: " + String(error), {cause: error});
   }
   if (typeof parsed !== "object" || parsed === null || !("version" in parsed) || !("files" in parsed)
       || parsed.version !== 1 || !Array.isArray(parsed.files)) {

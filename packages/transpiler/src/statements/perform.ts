@@ -19,8 +19,8 @@ export class PerformTranspiler implements IStatementTranspiler {
         ? "' + " + traversal.traverse(dynamicName!.getChildren()[1]).getCode() + ".get().toString().trimEnd()"
         : formName.concatTokens().toUpperCase() + "'";
       const expression = node.findExpressionAfterToken("PROGRAM");
-      let ref = "";
-      let program = "";
+      let ref: string;
+      let program: string;
       if (expression?.get() instanceof abaplint.Expressions.Dynamic) {
         // any field, eg. a structure component; sy-repid is the name of the current program
         const field = expression.getChildren()[1];

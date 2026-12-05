@@ -160,7 +160,7 @@ export class ValueBodyTranspiler {
         }
 
         let targetDeclare = "";
-        let targetAction = "";
+        let targetAction: string;
         const fs = loop.findDirectExpression(Expressions.TargetFieldSymbol);
         const uniqueName = `unique${uniqueCounter++}`;
         if (fs) {
@@ -255,7 +255,7 @@ export class ValueBodyTranspiler {
         const start = traversal.traverse(startSource).getCode();
 
         const thenExpr = child.findExpressionAfterToken("THEN");
-        let incrementExpression = "";
+        let incrementExpression: string;
         if (thenExpr && thenExpr instanceof Nodes.ExpressionNode) {
           incrementExpression = traversal.traverse(thenExpr).getCode();
         } else {

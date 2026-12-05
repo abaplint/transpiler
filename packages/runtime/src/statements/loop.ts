@@ -185,7 +185,7 @@ export async function* loop(table: Table | HashedTable | FieldSymbol | undefined
   let loopFrom = options?.from && options?.from.get() > 0 ? options.from.get() - 1 : 0;
   let loopTo = options?.to && options.to.get() < length ? options.to.get() : length;
 
-  let array: any[] = [];
+  let array: any[];
   let block: ((row: any) => number) | undefined = undefined;
   // the secondary key the loop runs over; undefined is the primary key, also
   // when it is named - USING KEY PRIMARY_KEY, or a dynamic name holding it

@@ -21,7 +21,7 @@ export interface IDeleteInternalOptions {
 }
 
 export async function deleteInternal(target: Table | HashedTable | FieldSymbol, options?: IDeleteInternalOptions): Promise<void> {
-  let index = 0;
+  let index: number;
 
   if (target instanceof FieldSymbol) {
     target = target.getPointer() as Table;
