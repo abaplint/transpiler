@@ -131,7 +131,7 @@ export class MessageStatement {
     abap.builtin.sy.get().msgno.set(msgnr || "");
     abap.builtin.sy.get().msgty.set(msgty);
 
-    let replaced = "";
+    let replaced: string;
     if (options.exceptionOrText) {
       if (options.exceptionOrText instanceof ABAPObject) {
         replaced = await options.exceptionOrText.get().if_message$get_text();

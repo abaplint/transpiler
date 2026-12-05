@@ -41,7 +41,7 @@ function compile(r: string): RegExp {
 }
 
 export function cp(left: number | string | ICharacter | INumeric | Structure, right: string | ICharacter): boolean {
-  let l = "";
+  let l: string;
   if (typeof left === "number" || typeof left === "string") {
     l = left.toString();
   } else if (left instanceof Structure) {
@@ -57,7 +57,7 @@ export function cp(left: number | string | ICharacter | INumeric | Structure, ri
     l = left.get().toString();
   }
 
-  let r = "";
+  let r: string;
   if (typeof right === "string") {
     r = right.toString();
   } else if (right instanceof Character) {

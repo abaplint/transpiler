@@ -10,7 +10,7 @@ export class TranslateTranspiler implements IStatementTranspiler {
 
     const target = traversal.traverse(node.findDirectExpression(abaplint.Expressions.Target)).getCode();
 
-    let type = "";
+    let type: string;
     if (node.findDirectTokenByText("UPPER")) {
       type = `"UPPER"`;
     } else if (node.findDirectTokenByText("LOWER")) {

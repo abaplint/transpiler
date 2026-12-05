@@ -10,7 +10,7 @@ export function floor(input: {val: number | string | ICharacter | INumeric}) {
   if (exact !== undefined) {
     return exact;
   }
-  let num_in: number | undefined = undefined;
+  let num_in: number | undefined;
   if (typeof input.val === "number") {
     num_in = input.val;
   } else if (typeof input.val === "string") {

@@ -65,7 +65,7 @@ export class OffsetLength {
   }
 
   public set(value: ICharacter | string | Hex | XString) {
-    let val = "";
+    let val: string;
     if (typeof value === "string") {
       val = value;
     } else if (typeof value === "number") {
