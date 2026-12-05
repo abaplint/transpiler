@@ -2,7 +2,7 @@ import {String} from "../types";
 import {ICharacter} from "../types/_character";
 
 export function reverse(input: {val: ICharacter | string}) {
-  let val = "";
+  let val: string;
   if (typeof input.val === "string") {
     val = input.val;
   } else {

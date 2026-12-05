@@ -6,14 +6,14 @@ import {ABAP} from "..";
 declare const abap: ABAP;
 
 export function co(left: number | string | ICharacter | INumeric, right: string | Structure | ICharacter): boolean {
-  let l = "";
+  let l: string;
   if (typeof left === "number" || typeof left === "string") {
     l = left.toString();
   } else {
     l = left.get().toString();
   }
 
-  let r = "";
+  let r: string;
   if (typeof right === "string") {
     r = right.toString();
   } else if (right instanceof Structure) {

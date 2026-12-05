@@ -10,7 +10,7 @@ export function frac(input: {val: number | string | ICharacter | INumeric}) {
   if (exact !== undefined) {
     return exact;
   }
-  let num_in: number | undefined = undefined;
+  let num_in: number | undefined;
   let ret = 0;
   let pre = "0.";
   if (typeof input.val === "number") {
