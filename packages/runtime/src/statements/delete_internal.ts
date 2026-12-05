@@ -106,17 +106,15 @@ export async function deleteInternal(target: Table | HashedTable | FieldSymbol, 
     return;
   }
 
-  if (target instanceof HashedTable && options?.fromValue) {
-    const found = target.deleteFrom(options.fromValue);
-    abap.builtin.sy.get().subrc.set(found ? 0 : 4);
-    return;
-  }
-
   // DELETE TABLE itab FROM wa: the first row with the primary key of wa, the first row of all when the key is empty
-  if (options?.fromValue !== undefined && options.where === undefined) {
+  if (options?.fromValue !== undefined) {
     let value = options.fromValue;
     if (value instanceof FieldSymbol) {
       value = value.getPointer();
+    }
+    if (target instanceof HashedTable) {
+      abap.builtin.sy.get().subrc.set(target.deleteFrom(value) ? 0 : 4);
+      return;
     }
     const key = primaryKeyValues(target, value);
     const array = target.array();
@@ -132,8 +130,11 @@ export async function deleteInternal(target: Table | HashedTable | FieldSymbol, 
     return;
   }
 
-  // short form, "DELETE tab"
-  if (options === undefined) {
+  // short form, "DELETE tab"; a hashed table has no index, its current row goes by its key
+  if (options === undefined && target instanceof HashedTable) {
+    target.deleteFrom(target.getCurrentLoopRow());
+    return;
+  } else if (options === undefined) {
     target.deleteIndex((target as Table).getCurrentLoopIndex());
     return;
   }
@@ -155,11 +156,6 @@ export async function deleteInternal(target: Table | HashedTable | FieldSymbol, 
           break;
         }
       }
-    } else if (options?.index && options.index.get() === index) {
-      target.deleteIndex(options.index.get() - 1);
-      break;
-    } else if (options?.fromValue && eq(options.fromValue, i)) {
-      target.deleteIndex(index);
     } else if (options?.from && options.from.get() <= index + 1) {
       target.deleteIndex(index);
       deleted++;

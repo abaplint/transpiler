@@ -1046,4 +1046,55 @@ START-OF-SELECTION.
     await f(abap);
     expect(abap.console.get()).to.equal("[*93-]\n[*456]");
   });
+
+  it("int8 compared with f and p with decimals: the fraction counts", async () => {
+    const code = `
+    DATA i8 TYPE int8 VALUE 1.
+    DATA f TYPE f VALUE '1.5'.
+    DATA p TYPE p LENGTH 8 DECIMALS 2 VALUE '1.5'.
+    DATA whole TYPE p LENGTH 8 DECIMALS 2 VALUE '1.00'.
+    IF i8 = f. WRITE / 'eq f'. ENDIF.
+    IF i8 < f. WRITE / 'lt f'. ENDIF.
+    IF f > i8. WRITE / 'f gt'. ENDIF.
+    IF i8 >= f. WRITE / 'ge f'. ENDIF.
+    IF i8 = p. WRITE / 'eq p'. ENDIF.
+    IF i8 < p. WRITE / 'lt p'. ENDIF.
+    IF p > i8. WRITE / 'p gt'. ENDIF.
+    IF i8 = whole. WRITE / 'eq whole'. ENDIF.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed()).to.equal("lt f\nf gt\nlt p\np gt\neq whole");
+  });
+
+  it("int8 compared with c with decimals: the c is rounded to int8", async () => {
+    const code = `
+    DATA i8 TYPE int8 VALUE 1.
+    DATA i8two TYPE int8 VALUE 2.
+    DATA c15 TYPE c LENGTH 4 VALUE '1.5'.
+    DATA c14 TYPE c LENGTH 4 VALUE '1.4'.
+    IF i8two = c15. WRITE / 'eq 1.5'. ENDIF.
+    IF i8two > c15. WRITE / 'gt 1.5'. ENDIF.
+    IF i8 = c14. WRITE / 'eq 1.4'. ENDIF.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed()).to.equal("eq 1.5\neq 1.4");
+  });
+  it("int8 compared with a field symbol on a p with decimals: exact, in calculation type p", async () => {
+    const code = `
+    DATA i8 TYPE int8 VALUE 1.
+    DATA p TYPE p LENGTH 10 DECIMALS 2 VALUE '1.40'.
+    FIELD-SYMBOLS <fs> TYPE any.
+    ASSIGN p TO <fs>.
+    IF <fs> > i8. WRITE / 'fs gt'. ENDIF.
+    IF i8 < <fs>. WRITE / 'lt fs'. ENDIF.
+    IF <fs> = i8. WRITE / 'eq'. ENDIF.
+    IF <fs> < i8. WRITE / 'fs lt'. ENDIF.
+    IF i8 > <fs>. WRITE / 'gt fs'. ENDIF.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed()).to.equal("fs gt\nlt fs");
+  });
 });

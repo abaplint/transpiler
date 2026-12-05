@@ -58,6 +58,44 @@ DATA second TYPE ty_bad.`;
     expect(output).to.include('throw new Error("Void type: ZCL_MISSING")');
   });
 
+  it("REF # for a parameter of a void class", async () => {
+    const abap = `DATA foo TYPE i.
+zcl_bar=>run( data = REF #( foo ) ).`;
+
+    const expected = `let foo = new abap.types.Integer({qualifiedName: "I"});
+await abap.Classes['ZCL_BAR'].run({data: abap.statements.getReference((() => { throw new Error("Void type: zcl_bar") })(), foo)});`;
+
+    expect(await runSingle(abap, options)).to.equal(expected);
+  });
+
+  it("SET HANDLER, method of a void class", async () => {
+    const abap = `DATA foo TYPE REF TO zcl_bar.
+SET HANDLER foo->on_event FOR ALL INSTANCES.`;
+
+    const expected = `let foo = (() => { throw new Error("Void type: ZCL_BAR") })();
+throw new Error("SET HANDLER, on_event not found");`;
+
+    expect(await runSingle(abap, options)).to.equal(expected);
+  });
+
+  it("SET HANDLER, handler FOR EVENT of a void class", async () => {
+    const abap = `CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    METHODS on_double_click FOR EVENT double_click OF cl_gui_alv_grid.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD on_double_click.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA foo TYPE REF TO lcl.
+  CREATE OBJECT foo.
+  SET HANDLER foo->on_double_click FOR ALL INSTANCES.`;
+    const output = await runSingle(abap, options);
+    expect(output).to.include(`throw new Error("Void type: CL_GUI_ALV_GRID");`);
+  });
+
   it("missing method implementation is not a compile error", async () => {
     const abap = `INTERFACE lif.
   METHODS foo.

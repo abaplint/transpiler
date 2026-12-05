@@ -268,8 +268,9 @@ export class Traversal {
     if (node === undefined
         && this.obj instanceof abaplint.Objects.FunctionGroup
         && this.obj.getInclude(filename.split(".")[2].replace(/#/g, "/"))) {
-      // workaround for INCLUDEs in function groups
-      return this.fuctionGroupWorkaround();
+      // code of an INCLUDE outside FORMs, methods and function modules is at the level of the function group, eg. the
+      // DATA of the TOP include and the constants their VALUE names
+      return this.spaghetti.getFirstChild()?.getFirstChild();
     }
 
     if (node === undefined
@@ -280,13 +281,14 @@ export class Traversal {
       return this.spaghetti.getFirstChild()?.getFirstChild();
     }
 
-    return node;
-  }
+    if (node === undefined
+        && this.obj instanceof abaplint.Objects.Class
+        && this.isCurrentObjectFile(filename)) {
+      // the local types, constants and data of a class pool, outside its local classes, are in its global scope
+      return this.spaghetti.getFirstChild();
+    }
 
-  private fuctionGroupWorkaround(): abaplint.ISpaghettiScopeNode | undefined {
-    // code of an INCLUDE outside FORMs, methods and function modules is at the level of the function group, eg. the
-    // DATA of the TOP include and the constants their VALUE names
-    return this.spaghetti.getFirstChild()?.getFirstChild();
+    return node;
   }
 
   public getSQLInferredType(): abaplint.AbstractType | undefined {

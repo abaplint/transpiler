@@ -1,5 +1,5 @@
 import {expect} from "chai";
-import {AsyncFunction, runFiles as runRilesSqlite, runFilesHana, runFilesPostgres, runFilesSnowflake} from "./_utils";
+import {AsyncFunction, dropPostgresDatabases, runFiles as runRilesSqlite, runFilesHana, runFilesPostgres, runFilesSnowflake} from "./_utils";
 import {ABAP, MemoryConsole} from "../packages/runtime/src/";
 import {msag_escape, msag_zag_unit_test, tabl_t100xml, tabl_zrng, zquan, zt111, zt222} from "./_data";
 import {IFile} from "../packages/transpiler/src/types";
@@ -205,11 +205,21 @@ async function runAllDatabases(abap: ABAP,
   // the transpiled output is loaded as ES modules, which are always strict mode code
   const prologue = settings?.strict === true ? "\"use strict\";\n" : "";
 
-  if (settings === undefined || settings.sqlite === undefined || settings.sqlite === true) {
-    const js = await runRilesSqlite(abap, files, {skipVersionCheck: settings?.skipVersionCheck});
+  // disconnect also when the program throws: a postgres client checked out for an open
+  // transaction keeps its socket, and with it the mocha process, alive forever
+  const run = async (js: string) => {
     const f = new AsyncFunction("abap", prologue + js);
-    await f(abap);
+    try {
+      await f(abap);
+    } catch (error) {
+      await abap.context.databaseConnections["DEFAULT"]?.disconnect().catch(() => undefined);
+      throw error;
+    }
     await abap.context.databaseConnections["DEFAULT"].disconnect();
+  };
+
+  if (settings === undefined || settings.sqlite === undefined || settings.sqlite === true) {
+    await run(await runRilesSqlite(abap, files, {skipVersionCheck: settings?.skipVersionCheck}));
     check();
   }
 
@@ -218,10 +228,11 @@ async function runAllDatabases(abap: ABAP,
   }
 
   if (settings === undefined || settings.postgres === undefined || settings.postgres === true) {
-    const js = await runFilesPostgres(abap, files);
-    const f = new AsyncFunction("abap", prologue + js);
-    await f(abap);
-    await abap.context.databaseConnections["DEFAULT"].disconnect();
+    try {
+      await run(await runFilesPostgres(abap, files));
+    } finally {
+      await dropPostgresDatabases();
+    }
     check();
   }
 
@@ -232,19 +243,13 @@ async function runAllDatabases(abap: ABAP,
   // otherwise.
   if ((settings === undefined || settings.hana === undefined || settings.hana === true)
       && process.env.HANA_HOST) {
-    const js = await runFilesHana(abap, files);
-    const f = new AsyncFunction("abap", prologue + js);
-    await f(abap);
-    await abap.context.databaseConnections["DEFAULT"].disconnect();
+    await run(await runFilesHana(abap, files));
     check();
   }
 
   if ((settings === undefined || settings.snowflake === undefined || settings.snowflake === true)
       && process.env.SNOWFLAKE_ACCOUNT) {
-    const js = await runFilesSnowflake(abap, files);
-    const f = new AsyncFunction("abap", prologue + js);
-    await f(abap);
-    await abap.context.databaseConnections["DEFAULT"].disconnect();
+    await run(await runFilesSnowflake(abap, files));
     check();
   }
 
@@ -531,8 +536,7 @@ define view entity ZI_MSG as select from t100
     });
   });
 
-  it("SELECT SINGLE FOR UPDATE, reads the row", async () => {
-    const code = `
+  const forUpdate = `
     DATA ls_result TYPE t100.
     SELECT SINGLE FOR UPDATE * FROM t100 INTO ls_result
       WHERE sprsl = 'E' AND arbgb = 'ZAG_UNIT_TEST' AND msgnr = '000'.
@@ -541,24 +545,55 @@ define view entity ZI_MSG as select from t100
     SELECT SINGLE FOR UPDATE * FROM t100 INTO ls_result
       WHERE sprsl = 'E' AND arbgb = 'ZAG_UNIT_TEST' AND msgnr = '999'.
     WRITE / sy-subrc.`;
-    const files = [
-      {filename: "zfoobar.prog.abap", contents: code},
-      {filename: "t100.tabl.xml", contents: tabl_t100xml},
-      {filename: "zag_unit_test.msag.xml", contents: msag_zag_unit_test}];
-    // the transpiler warns that the row lock is not taken, once per statement and per database
-    const warnings: string[] = [];
-    const original = console.warn;
-    console.warn = (...args: any[]) => { warnings.push(args.join(" ")); };
+  const forUpdateFiles = [
+    {filename: "zfoobar.prog.abap", contents: forUpdate},
+    {filename: "t100.tabl.xml", contents: tabl_t100xml},
+    {filename: "zag_unit_test.msag.xml", contents: msag_zag_unit_test}];
+
+  it("SELECT SINGLE FOR UPDATE, reads the row", async () => {
+    await runAllDatabases(abap, forUpdateFiles, () => {
+      expect(abap.console.get().split("\n").map(l => l.trim())).to.deep.equal(["0", "hello world", "4"]);
+    }, {sqlite: false, hana: false, snowflake: false}); // only postgres locks the row, the others refuse
+  });
+
+  it("SELECT SINGLE FOR UPDATE, sqlite has no row locks and refuses", async () => {
+    let message = "";
     try {
-      await runAllDatabases(abap, files, () => {
-        expect(abap.console.get().split("\n").map(l => l.trim())).to.deep.equal(["0", "hello world", "4"]);
-      });
-    } finally {
-      console.warn = original;
+      await runAllDatabases(abap, forUpdateFiles, () => undefined,
+                            {sqlite: true, postgres: false, hana: false, snowflake: false});
+    } catch (error) {
+      message = (error as Error).message;
     }
-    expect(warnings.length).to.be.greaterThan(0);
-    for (const w of warnings) {
-      expect(w).to.match(/^zfoobar\.prog\.abap:(3|7): warning, SELECT SINGLE FOR UPDATE, the row lock is not taken/);
+    expect(message).to.equal("SELECT SINGLE FOR UPDATE, not supported by sqlite, there are no row locks");
+    // nothing was read without the lock
+    expect(abap.console.get()).to.equal("");
+  });
+
+  it("SELECT SINGLE FOR UPDATE, postgres holds the row lock until the end of the LUW", async () => {
+    // @ts-ignore
+    global.abap = abap;
+    const js = await runFilesPostgres(abap, forUpdateFiles);
+    await new AsyncFunction("abap", js)(abap);
+    const db = abap.context.databaseConnections["DEFAULT"];
+    // the pool hands out another connection than the one the LUW runs on, so this is a second session
+    const other = (msgnr: string) => (db as any).pool.query(
+      `SELECT text FROM t100 WHERE sprsl = 'E' AND arbgb = 'ZAG_UNIT_TEST' AND msgnr = '${msgnr}' FOR UPDATE NOWAIT`);
+    try {
+      let message = "";
+      try {
+        await other("000");
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).to.include("could not obtain lock");
+      // a row lock, the other row of the table is free
+      expect((await other("123")).rows.length).to.equal(1);
+
+      await db.commit();
+      expect((await other("000")).rows.length).to.equal(1);
+    } finally {
+      await db.disconnect();
+      await dropPostgresDatabases();
     }
   });
 
@@ -973,8 +1008,8 @@ ENDSELECT.`;
         await runAllDatabases(abap, joinFiles(code), () => { return; }, {...database, snowflake: false, hana: false});
         messages.push("no error");
       } catch (error) {
+        // runAllDatabases has disconnected
         messages.push((error as Error).message);
-        await abap.context.databaseConnections["DEFAULT"].disconnect();
       }
     }
     const expected = "SELECT INTO, by position: 2 columns for 3 components";
@@ -2669,9 +2704,9 @@ WRITE / sy-dbcnt.`;
     });
   });
 
-  it("FOR ALL ENTRIES, UP TO with ORDER BY keeps the first rows of that order", async () => {
-    // ids 2, 4, 6, 8 match; ORDER BY id DESCENDING UP TO 2 is 8 and 6. This
-    // runtime's de-duplication then sorts the target, so they print ascending
+  it("FOR ALL ENTRIES, UP TO with ORDER BY PRIMARY KEY keeps the first rows of that order", async () => {
+    // ids 2, 4, 6, 8 match; ORDER BY PRIMARY KEY UP TO 2 is 2 and 4. FOR ALL
+    // ENTRIES only allows ORDER BY PRIMARY KEY, abaplint reports other orders
     const code = `
 DATA ls TYPE zdbw.
 DATA lt TYPE STANDARD TABLE OF zdbw WITH DEFAULT KEY.
@@ -2684,7 +2719,7 @@ DO 8 TIMES.
 ENDDO.
 APPEND 0 TO lt_keys.
 SELECT * FROM zdbw INTO TABLE lt UP TO 2 ROWS
-  FOR ALL ENTRIES IN lt_keys WHERE val = lt_keys-table_line ORDER BY id DESCENDING.
+  FOR ALL ENTRIES IN lt_keys WHERE val = lt_keys-table_line ORDER BY PRIMARY KEY.
 LOOP AT lt INTO ls.
   lv = ls-id.
   CONDENSE lv.
@@ -2694,7 +2729,7 @@ ENDLOOP.`;
       {filename: "zfoobar_database.prog.abap", contents: code},
       {filename: "zdbw.tabl.xml", contents: tabl_zdbw}];
     await runAllDatabases(abap, files, () => {
-      expect(abap.console.get().trimEnd()).to.equal("6\n8");
+      expect(abap.console.get().trimEnd()).to.equal("2\n4");
     });
   });
 
