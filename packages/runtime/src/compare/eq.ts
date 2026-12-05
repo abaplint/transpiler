@@ -265,7 +265,7 @@ export function eq(
     return compareStructures(left, right);
   }
 
-  let l: number | string | undefined = undefined;
+  let l: number | string | undefined;
   if (left instanceof Character) {
     l = left.getTrimEnd();
   } else if (left instanceof Date) {
@@ -278,7 +278,7 @@ export function eq(
     l = left;
   }
 
-  let r: number | string | undefined = undefined;
+  let r: number | string | undefined;
   if (right instanceof Character) {
     r = right.getTrimEnd();
   } else if (right instanceof Date) {

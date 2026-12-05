@@ -53,7 +53,7 @@ export class DataTranspiler implements IStatementTranspiler {
 
     this.variableName = Traversal.prefixVariable(Traversal.escapeNamespace(found.getName().toLowerCase()));
 
-    let value = "";
+    let value: string;
     if (found.getValue() !== undefined && node.concatTokens().includes(" & ")) {
       value = "\n" + traversal.setValues(found, this.variableName);
     } else {

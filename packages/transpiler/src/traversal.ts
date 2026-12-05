@@ -139,6 +139,10 @@ export class Traversal {
     return name?.replace(/\//g, "$");
   }
 
+  /** appended to "ref.get()" where a method is called through a reference which can be initial,
+   *  "(ref.get() ?? abap.throwRefIsInitial())" raises CX_SY_REF_IS_INITIAL instead of a TypeError */
+  public static readonly REF_IS_INITIAL = " ?? abap.throwRefIsInitial()";
+
   /** the self reference "me", it is a FieldChain in eg. MethodCallChain and a SourceField in eg. MethodSource */
   public static isMe(node: abaplint.Nodes.ExpressionNode
     | abaplint.Nodes.TokenNode
@@ -540,7 +544,7 @@ export class Traversal {
 
     for (const a of def.getAttributes()?.getConstants() || []) {
       const type = this.toType(a.getType());
-      let runtime = "";
+      let runtime: string;
       switch (a.getVisibility()) {
         case abaplint.Visibility.Private:
           runtime = "I";

@@ -3,7 +3,7 @@ import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 
 export function ipow(input: {base: number | string | ICharacter | INumeric, exp: number | string | ICharacter | INumeric}) {
-  let base: number | undefined = undefined;
+  let base: number | undefined;
   if (typeof input.base === "number") {
     base = input.base;
   } else if ( typeof input.base === "string") {
@@ -12,7 +12,7 @@ export function ipow(input: {base: number | string | ICharacter | INumeric, exp:
     base = parseFloat(input.base.get().toString());
   }
 
-  let exp: number | undefined = undefined;
+  let exp: number | undefined;
   if (typeof input.exp === "number") {
     exp = input.exp;
   } else if ( typeof input.exp === "string") {

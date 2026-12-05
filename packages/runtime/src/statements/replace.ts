@@ -32,8 +32,8 @@ export function replace(input: replaceInput): void {
   const ignoreCase = input.ignoringCase === true ? "i" : "";
   const allOccurrences = input.all === true ? "g" : "";
 
-  let search: RegExp | undefined = undefined;
-  let found = false;
+  let search: RegExp | undefined;
+  let found: boolean;
   if (input.of) {
     let inp = input.of.get();
     if (input.of instanceof Character) {

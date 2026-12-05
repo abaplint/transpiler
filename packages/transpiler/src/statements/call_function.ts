@@ -12,7 +12,7 @@ export class CallFunctionTranspiler implements IStatementTranspiler {
     if (fmchild === undefined) {
       throw new Error("CallFunctionTranspilerNameNotFound");
     }
-    let fmname = "";
+    let fmname: string;
     if (fmchild instanceof abaplint.Nodes.ExpressionNode
         && fmchild.get() instanceof abaplint.Expressions.FieldChain) {
       fmname = new FieldChainTranspiler(true).transpile(fmchild, traversal).getCode();
