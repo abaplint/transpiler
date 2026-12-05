@@ -175,7 +175,7 @@ export class MethodImplementationTranspiler implements IStatementTranspiler {
 /////////////////////////////
 
   private buildDefault(parameterDefault: abaplint.Nodes.ExpressionNode, traversal: Traversal, filename: string | undefined) {
-    let val = "";
+    let val: string;
     if (parameterDefault.get() instanceof abaplint.Expressions.Constant) {
       val = new ConstantTranspiler().transpile(parameterDefault, traversal).getCode();
     } else if (parameterDefault.get() instanceof abaplint.Expressions.FieldChain) {
@@ -187,7 +187,7 @@ export class MethodImplementationTranspiler implements IStatementTranspiler {
   }
 
   private buildDefaultFallback(parameterDefault: abaplint.Nodes.ExpressionNode, traversal: Traversal, filename: string | undefined) {
-    let val = "";
+    let val: string;
     const firstTokenLower = parameterDefault.getFirstToken().getStr().toLowerCase();
     const concat = parameterDefault.concatTokens().toLowerCase();
     if (firstTokenLower === "abap_true") {

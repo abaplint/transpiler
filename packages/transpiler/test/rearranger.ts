@@ -22,7 +22,7 @@ function dump(node: abaplint.INode): string {
   }
 
   if (children.length === 3) {
-    let operator = "";
+    let operator: string;
     switch (children[1].getFirstToken().getStr().toUpperCase()) {
       case "-":
         operator = "minus";

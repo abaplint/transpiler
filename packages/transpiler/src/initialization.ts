@@ -30,7 +30,7 @@ export class Initialization {
 
   public script(reg: abaplint.IRegistry, dbSetup: DatabaseSetupResult, options: ITranspilerOptions | undefined,
                 useImport?: boolean) {
-      let ret = "";
+      let ret: string;
       if (useImport === true) {
         ret = `/* eslint-disable import/newline-after-import */
 import "./_top.mjs";\n`;

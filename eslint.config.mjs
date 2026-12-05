@@ -1,28 +1,22 @@
-import {fixupConfigRules} from "@eslint/compat";
 import globals from "globals";
 import tsParser from "@typescript-eslint/parser";
-import path from "node:path";
-import {fileURLToPath} from "node:url";
+import tsPlugin from "@typescript-eslint/eslint-plugin";
+import importX from "eslint-plugin-import-x";
 import js from "@eslint/js";
-import {FlatCompat} from "@eslint/eslintrc";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const compat = new FlatCompat({
-    baseDirectory: __dirname,
-    recommendedConfig: js.configs.recommended,
-    allConfig: js.configs.all,
-});
 
 export default [{
     ignores: ["**/node_modules", "**/build"],
-}, ...fixupConfigRules(compat.extends(
-    "eslint:recommended",
-    "plugin:@typescript-eslint/recommended",
-    "plugin:import/errors",
-    "plugin:import/warnings",
-    "plugin:import/typescript",
-)), {
+},
+js.configs.recommended,
+...tsPlugin.configs["flat/recommended"],
+importX.flatConfigs.errors,
+importX.flatConfigs.warnings,
+importX.flatConfigs.typescript,
+{
+    settings: {
+        // the typescript preset asks for eslint-import-resolver-typescript, node resolution with the preset's extensions is enough
+        "import-x/resolver-next": [importX.createNodeResolver()],
+    },
     languageOptions: {
         globals: {
             ...globals.browser,
@@ -40,16 +34,16 @@ export default [{
     },
 
     rules: {
-        "import/no-unresolved": "off",
-        "import/namespace": "off",
-        "import/named": "off",
+        "import-x/no-unresolved": "off",
+        "import-x/namespace": "off",
+        "import-x/named": "off",
         "semi-spacing": "error",
         "semi": "error",
         "space-infix-ops": "error",
         "prefer-arrow-callback": "error",
-        "import/export": "off",
+        "import-x/export": "off",
 
-        "import/newline-after-import": ["error", {
+        "import-x/newline-after-import": ["error", {
             count: 1,
         }],
 
