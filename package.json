@@ -47,7 +47,7 @@
     },
     "homepage": "https://github.com/abaplint/transpiler_poc#readme",
     "devDependencies": {
-        "@abaplint/core": "^2.120.133",
+        "@abaplint/core": "^2.120.135",
         "@eslint/js": "^10.0.1",
         "@types/chai": "^5.2.3",
         "@types/mocha": "^10.0.10",
