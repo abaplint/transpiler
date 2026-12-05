@@ -45,6 +45,7 @@ const defaultAllowedObjectTypes = [
   "SMBC",
   "SMIM",
   "SPLO",
+  "SPRX",
   "SRFC",
   "SRVB",
   "SRVD",
