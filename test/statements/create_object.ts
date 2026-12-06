@@ -672,4 +672,65 @@ START-OF-SELECTION.
     await f(abap);
   });
 
+  it("CREATE OBJECT, EXCEPTIONS of the constructor set sy-subrc", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    DATA value TYPE i.
+    METHODS constructor
+      IMPORTING fail TYPE i
+      EXCEPTIONS failed other.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD constructor.
+    CASE fail.
+      WHEN 1.
+        RAISE failed.
+      WHEN 2.
+        RAISE other.
+    ENDCASE.
+    value = 42.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA lo TYPE REF TO lcl.
+  CREATE OBJECT lo
+    EXPORTING
+      fail   = 1
+    EXCEPTIONS
+      failed = 4
+      other  = 8.
+  ASSERT sy-subrc = 4.
+  ASSERT lo IS INITIAL.
+  CREATE OBJECT lo
+    EXPORTING
+      fail   = 2
+    EXCEPTIONS
+      failed = 4
+      OTHERS = 9.
+  ASSERT sy-subrc = 9.
+  ASSERT lo IS INITIAL.
+  CREATE OBJECT lo
+    EXPORTING
+      fail   = 0
+    EXCEPTIONS
+      failed = 4.
+  ASSERT sy-subrc = 0.
+  ASSERT lo->value = 42.
+  DATA keep TYPE REF TO lcl.
+  keep = lo.
+  CREATE OBJECT lo
+    EXPORTING
+      fail   = 1
+    EXCEPTIONS
+      failed = 4.
+  ASSERT sy-subrc = 4.
+  ASSERT lo = keep.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });
