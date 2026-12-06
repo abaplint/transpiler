@@ -5,6 +5,7 @@ import {Character, FieldSymbol, HashedTable, Hex, Integer, ITableKey, Numc, Stri
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {ABAP} from "..";
+import {dynamicWhere} from "./_dynamic_where";
 
 declare const abap: ABAP;
 
@@ -98,61 +99,6 @@ function sortedPrimaryBlock(table: Table | HashedTable, options: ILoopOptions | 
 }
 
 // todo: rewrite, this is a mess & hack & slow
-function dynamicToWhere(condition: string, evaluate: (name: string) => FieldSymbol | undefined): (placeholder: any) => Promise<boolean> {
-//  console.dir(condition);
-  let text = condition.replace(/ AND /gi, " && ").replace(/ OR /gi, " || ").replace(/ = /gi, " EQ ").replace(/ <> /gi, " NE ");
-//  console.dir(text);
-
-  if (evaluate === undefined) {
-    throw new Error("Dynamic WHERE evaluation function is not defined");
-  }
-
-  const matches = text.matchAll(/([\w-]+)\s+(NOT\s+IN|\w+)\s+([<>\w-]+)/gi);
-  for (const match of matches) {
-    const left = match[1];
-    const comparator = match[2].toLowerCase().replace(/\s+/g, " ");
-    let right = "";
-//    console.dir({left, right});
-
-    const cleft = "i." + left.toLowerCase().replace(/-/g, ".get().");
-
-    const rightMatches = match[3].matchAll(/<(\w+)>-(\w+)/gi);
-    for (const rightMatch of rightMatches) {
-      const name = "fs_" + rightMatch[1].toLowerCase() + "_";
-      right = `evaluate("${name}").get()["${rightMatch[2].toLowerCase()}"]`;
-    }
-
-    const fieldSymbol = match[3].match(/^<(\w+)>$/);
-    if (right === "" && fieldSymbol) {
-      right = `evaluate("fs_${fieldSymbol[1].toLowerCase()}_").getPointer()`;
-    }
-
-    if (right === "") {
-      right = `evaluate("${match[3].toLowerCase()}")`;
-    }
-
-    if (comparator === "in") {
-      const cnew = `abap.compare.in(${cleft}, ${right})`;
-      text = text.replace(match[0], cnew);
-    } else if (comparator === "not in") {
-      const cnew = `!abap.compare.in(${cleft}, ${right})`;
-      text = text.replace(match[0], cnew);
-    } else {
-      const cnew = `abap.compare.${comparator}(${cleft}, ${right})`;
-      text = text.replace(match[0], cnew);
-    }
-  }
-
-//  console.dir(text);
-
-  // @ts-ignore
-  return async (i: any) => {
-//    console.dir(i);
-    // eslint-disable-next-line no-eval
-    return eval(text);
-  };
-}
-
 export async function* loop(table: Table | HashedTable | FieldSymbol | undefined,
                             options?: ILoopOptions): AsyncGenerator<any, void, unknown> {
 
@@ -168,10 +114,10 @@ export async function* loop(table: Table | HashedTable | FieldSymbol | undefined
   }
 
   if (options?.dynamicWhere) {
-    const dynamicWhere = options.dynamicWhere;
+    const dynamicWhereOptions = options.dynamicWhere;
     const newOptions = {...options};
     delete newOptions.dynamicWhere;
-    newOptions.where = dynamicToWhere(dynamicWhere.condition, dynamicWhere.evaluate);
+    newOptions.where = dynamicWhere(dynamicWhereOptions.condition, dynamicWhereOptions.evaluate);
     yield* loop(table, newOptions);
     return;
   }
