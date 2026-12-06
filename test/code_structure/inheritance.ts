@@ -577,4 +577,77 @@ START-OF-SELECTION.
   ASSERT res = 'AB'.`);
   });
 
+  it("DEFAULT with a constant of the superclass, unqualified", async () => {
+    await execute(`
+CLASS lcl_base DEFINITION.
+  PUBLIC SECTION.
+    CONSTANTS c_mode TYPE i VALUE 7.
+    CONSTANTS:
+      BEGIN OF c_kind,
+        text TYPE string VALUE 'txt',
+      END OF c_kind.
+ENDCLASS.
+CLASS lcl_mid DEFINITION INHERITING FROM lcl_base.
+ENDCLASS.
+CLASS lcl_sub DEFINITION INHERITING FROM lcl_mid.
+  PUBLIC SECTION.
+    METHODS run IMPORTING mode TYPE i DEFAULT c_mode RETURNING VALUE(r) TYPE i.
+    METHODS kind IMPORTING kind TYPE string DEFAULT c_kind-text RETURNING VALUE(r) TYPE string.
+    CLASS-METHODS stat IMPORTING mode TYPE i DEFAULT c_mode RETURNING VALUE(r) TYPE i.
+ENDCLASS.
+CLASS lcl_sub IMPLEMENTATION.
+  METHOD run.
+    r = mode.
+  ENDMETHOD.
+  METHOD kind.
+    r = kind.
+  ENDMETHOD.
+  METHOD stat.
+    r = mode.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA ref TYPE REF TO lcl_sub.
+  ref = NEW #( ).
+  ASSERT ref->run( ) = 7.
+  ASSERT ref->run( 3 ) = 3.
+  ASSERT ref->kind( ) = 'txt'.
+  ASSERT lcl_sub=>stat( ) = 7.`);
+  });
+
+  it("DEFAULT with a constant of the superclass named like a JavaScript keyword", async () => {
+    await execute(`
+CLASS lcl_base DEFINITION ABSTRACT.
+  PUBLIC SECTION.
+    CONSTANTS false TYPE i VALUE 0.
+    CONSTANTS true TYPE i VALUE 1.
+ENDCLASS.
+CLASS lcl_sub DEFINITION INHERITING FROM lcl_base.
+  PUBLIC SECTION.
+    METHODS on IMPORTING mode TYPE i DEFAULT true RETURNING VALUE(r) TYPE i.
+    METHODS off IMPORTING mode TYPE i DEFAULT false RETURNING VALUE(r) TYPE i.
+    CLASS-METHODS stat IMPORTING mode TYPE i DEFAULT true RETURNING VALUE(r) TYPE i.
+ENDCLASS.
+CLASS lcl_sub IMPLEMENTATION.
+  METHOD on.
+    r = mode.
+  ENDMETHOD.
+  METHOD off.
+    r = mode.
+  ENDMETHOD.
+  METHOD stat.
+    r = mode.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA ref TYPE REF TO lcl_sub.
+  ref = NEW #( ).
+  ASSERT ref->on( ) = 1.
+  ASSERT ref->off( ) = 0.
+  ASSERT ref->on( 5 ) = 5.
+  ASSERT lcl_sub=>stat( ) = 1.`);
+  });
+
 });

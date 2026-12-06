@@ -286,8 +286,12 @@ return SUPER_METHOD.call(this${input === "" ? "" : ", " + input});
     } else {
       // note: this can be difficult, the "def" might be from an interface, ie. a different scope than the method
       val = new FieldChainTranspiler().transpile(parameterDefault, traversal, true, filename, true).getCode();
-      if (val.startsWith(parameterDefault.getFirstToken().getStr().toLowerCase()) === true) {
+      const escaped = Traversal.prefixVariable(firstTokenLower);
+      if (val.startsWith(firstTokenLower) === true) {
         val = "this." + val;
+      } else if (escaped !== firstTokenLower && val.startsWith(escaped) === true) {
+        // an attribute named like a JavaScript keyword, eg. "false", is the property this.false, not the variable $false
+        val = "this." + firstTokenLower + val.substring(escaped.length);
       }
     }
     return val;
