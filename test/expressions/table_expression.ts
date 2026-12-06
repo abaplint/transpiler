@@ -427,4 +427,26 @@ ENDIF.`;
     await f(abap);
     expect(abap.console.get()).to.equal("200\n300\nyes");
   });
+
+  it("field symbol of a table pointed to by a data reference, key with a value", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         name  TYPE string,
+         value TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA lr_rows TYPE REF TO ty_rows.
+DATA lv_name TYPE string VALUE 'B'.
+FIELD-SYMBOLS <rows> TYPE ty_rows.
+CREATE DATA lr_rows.
+ASSIGN lr_rows->* TO <rows>.
+INSERT VALUE #( name = 'A' value = 1 ) INTO TABLE <rows>.
+INSERT VALUE #( name = 'B' value = 2 ) INTO TABLE <rows>.
+DATA(ls_row) = <rows>[ name = lv_name ].
+WRITE / ls_row-value.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("2");
+  });
 });

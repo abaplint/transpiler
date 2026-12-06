@@ -1138,6 +1138,95 @@ ENDLOOP.`;
     expect(abap.console.getTrimmed()).to.equal("2");
   });
 
+  it("LOOP dynamic WHERE, the condition is not run as code", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
+DATA row LIKE LINE OF tab.
+DATA dynamic TYPE string.
+APPEND 1 TO tab.
+dynamic = 'table_line EQ table_line OR (globalThis.dynamicWhereProbe = 1)'.
+LOOP AT tab INTO row WHERE (dynamic).
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+      expect.fail();
+    } catch (e) {
+      expect(e.toString()).to.contain("CX_SY_ITAB_DYN_LOOP");
+    }
+    expect((globalThis as any).dynamicWhereProbe).to.equal(undefined);
+  });
+
+  it("LOOP dynamic WHERE, unknown component", async () => {
+    const code = `
+TYPES: BEGIN OF ty,
+         field TYPE i,
+       END OF ty.
+DATA tab TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA row LIKE LINE OF tab.
+DATA dynamic TYPE string.
+APPEND VALUE #( field = 1 ) TO tab.
+dynamic = 'nothing = 1'.
+LOOP AT tab INTO row WHERE (dynamic).
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+      expect.fail();
+    } catch (e) {
+      expect(e.toString()).to.contain("CX_SY_ITAB_DYN_LOOP");
+    }
+  });
+
+  it("LOOP dynamic WHERE, literals, NOT, OR and parentheses", async () => {
+    const code = `
+TYPES: BEGIN OF ty,
+         field TYPE i,
+         name  TYPE c LENGTH 10,
+       END OF ty.
+DATA tab TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA row LIKE LINE OF tab.
+DATA dynamic TYPE string.
+APPEND VALUE #( field = 1 name = 'A' ) TO tab.
+APPEND VALUE #( field = 2 name = 'B' ) TO tab.
+APPEND VALUE #( field = 3 name = 'C' ) TO tab.
+APPEND VALUE #( field = 4 name = 'D' ) TO tab.
+APPEND VALUE #( field = 5 name = 'E' ) TO tab.
+dynamic = |( field > 1 AND field < 5 ) AND NOT field = 3 OR name = 'E'|.
+LOOP AT tab INTO row WHERE (dynamic).
+  WRITE / row-field.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed()).to.equal("2\n4\n5");
+  });
+
+  it("LOOP dynamic WHERE, BETWEEN and IS INITIAL", async () => {
+    const code = `
+TYPES: BEGIN OF ty,
+         field TYPE i,
+         name  TYPE string,
+       END OF ty.
+DATA tab TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA row LIKE LINE OF tab.
+DATA dynamic TYPE string.
+APPEND VALUE #( field = 1 name = \`x\` ) TO tab.
+APPEND VALUE #( field = 2 name = \`x\` ) TO tab.
+APPEND VALUE #( field = 7 ) TO tab.
+APPEND VALUE #( field = 9 name = \`x\` ) TO tab.
+dynamic = 'field BETWEEN 2 AND 3 OR name IS INITIAL'.
+LOOP AT tab INTO row WHERE (dynamic).
+  WRITE / row-field.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed()).to.equal("2\n7");
+  });
+
   it("sy-tabix is restored when an inner loop ends", async () => {
     // ABAP hands sy-tabix back the way it found it. Without that an inner
     // loop rewrites the row number the outer loop is standing on, and the
