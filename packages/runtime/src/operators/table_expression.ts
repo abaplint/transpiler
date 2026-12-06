@@ -1,6 +1,6 @@
 import {convertKeyValues, searchWithKeyPromise} from "../statements/read_table";
 import {throwError} from "../throw_error";
-import {HashedTable, Integer, Table} from "../types";
+import {FieldSymbol, HashedTable, Integer, Table} from "../types";
 import {secondaryKeyName, TableAccessType} from "../types/table";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
@@ -19,8 +19,14 @@ export interface ITableExpressionOptions {
 
 export let foundIndex: number = 0;
 
-export async function tableExpression(source: Table | HashedTable, options: ITableExpressionOptions) {
+export async function tableExpression(source: Table | HashedTable | FieldSymbol, options: ITableExpressionOptions) {
   let found;
+  if (source instanceof FieldSymbol) {
+    if (source.getPointer() === undefined) {
+      throw new Error("GETWA_NOT_ASSIGNED");
+    }
+    source = source.getPointer() as Table | HashedTable;
+  }
   options = convertKeyValues(source, options);
   const key = secondaryKeyName(options.keyName);
   const rows = key === undefined ? source.array() : source.getSecondaryIndex(key);
