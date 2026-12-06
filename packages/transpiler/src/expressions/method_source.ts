@@ -9,10 +9,14 @@ import {UniqueIdentifier} from "../unique_identifier";
 export class MethodSourceTranspiler implements IExpressionTranspiler {
   private prepend: string;
   private readonly privatePrefix: boolean;
+  private readonly isCall: boolean;
 
-  public constructor(prepend?: string, privatePrefix = false) {
+  /** @param isCall set to false when building a reference to the method instead of calling it,
+   *                eg. SET HANDLER, where the reference is not dereferenced until the event is raised */
+  public constructor(prepend?: string, privatePrefix = false, isCall = true) {
     this.prepend = (prepend || "") + "await ";
     this.privatePrefix = privatePrefix;
+    this.isCall = isCall;
   }
 
   /** (name)=>: the class of a dynamic static call, a local class of the program first, as CREATE OBJECT ... TYPE (name),
@@ -101,11 +105,17 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
       } else if (child.concatTokens() === "=>") {
         call += ".";
       } else if (child.concatTokens() === "->") {
-        if (ret.getCode() !== "super") {
+        if (nextChild.get() instanceof Expressions.Dynamic) {
+          // abap.dynamicCallLookup() raises CX_SY_REF_IS_INITIAL for an initial reference
           call += ".get()";
-        }
-        if (!(nextChild.get() instanceof Expressions.Dynamic)) {
-          call += ".";
+        } else if (this.isCall === false
+            || call === "super"
+            || Traversal.isMe(children[i - 1])) {
+          // SET HANDLER only registers the method without calling it, and "me" or "super" cannot be initial
+          call += ".get().";
+        } else {
+          // a call through an initial reference raises CX_SY_REF_IS_INITIAL
+          call = "(" + call + ".get()" + Traversal.REF_IS_INITIAL + ").";
         }
       } else if (child.get() instanceof Expressions.FieldChain
           || child.get() instanceof Expressions.SourceField) {

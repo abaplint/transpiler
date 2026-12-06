@@ -44,7 +44,7 @@ export class CondBodyTranspiler {
     }
 
     for (const {when, then} of whenThen) {
-      let condition = "";
+      let condition: string;
       if (when.get() instanceof Expressions.Cond) {
         condition = new CondTranspiler().transpile(when, traversal).getCode();
       } else {

@@ -40,7 +40,7 @@ export function replace(input: IReplaceInput) {
   const subSource = dereference(input.sub);
   const regexInput = dereference(input.pcre || input.regex);
 
-  let val: string | undefined = undefined;
+  let val: string | undefined;
   if (typeof source === "string") {
     val = source;
   } else if (source instanceof Character) {

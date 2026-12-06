@@ -47,7 +47,7 @@ function searchWithKeyEarlyExit(arr: any,
   const isStructured = arr[0] instanceof Structure;
   for (let index = startIndex; index < arr.length; index++) {
     const a = arr[index];
-    let row: any = undefined;
+    let row: any;
     if (usesTableLine === false && isStructured === true) {
       row = a.get();
     } else {
@@ -82,7 +82,7 @@ export function searchWithKey(arr: any, withKey: (i: any) => boolean, startIndex
   const isStructured = arr[0] instanceof Structure;
   for (let index = startIndex; index < arr.length; index++) {
     const a = arr[index];
-    let row: any = undefined;
+    let row: any;
     if (usesTableLine === false && isStructured === true) {
       row = a.get();
     } else {
@@ -105,7 +105,7 @@ export async function searchWithKeyPromise(arr: any, withKey: (i: any) => Promis
   const isStructured = arr[0] instanceof Structure;
   for (let index = startIndex; index < arr.length; index++) {
     const a = arr[index];
-    let row: any = undefined;
+    let row: any;
     if (usesTableLine === false && isStructured === true) {
       row = a.get();
     } else {
@@ -168,7 +168,7 @@ export function convertKeyValues<T extends {withKey?: (i: any) => any, withKeyVa
   const probe = toRow(rowType, rowType instanceof Structure, options.usesTableLine);
   let changed = false;
   const withKeyValue = options.withKeyValue.map(p => {
-    let component: unknown = undefined;
+    let component: unknown;
     try {
       component = p.key(probe);
     } catch {
@@ -440,7 +440,7 @@ export function readTable(table: Table | HashedTable | FieldSymbol, options?: IR
         // check if going beyond the last row, todo: only checks one field
         const last = arr[arr.length - 1];
         const isStructured = last instanceof Structure;
-        let row: any = undefined;
+        let row: any;
         if (options.usesTableLine === false && isStructured === true) {
           row = last.get();
         } else {

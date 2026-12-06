@@ -55,7 +55,7 @@ export class SwitchBodyTranspiler {
     ret.appendString("await (async () => {\n");
 
     for (const wto of whenThenOr) {
-      let thenValue = "";
+      let thenValue: string;
       if (wto.then?.get() instanceof Expressions.Source) {
         thenValue = "return " + new SourceTranspiler().transpile(wto.then, traversal).getCode() + ";";
       } else if (wto.then?.get() instanceof Expressions.Throw) {
@@ -66,7 +66,7 @@ export class SwitchBodyTranspiler {
 
       // todo, async await?
       for (const thenOr of wto.whenOr) {
-        let condition = "";
+        let condition: string;
         if (thenOr.get() instanceof Expressions.Source) {
           condition = new SourceTranspiler().transpile(thenOr, traversal).getCode();
         } else {

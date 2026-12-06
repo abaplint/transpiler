@@ -14,7 +14,8 @@ export class SetHandlerTranspiler implements IStatementTranspiler {
     let forClass = "";
 
     for (const m of node.findDirectExpressions(abaplint.Expressions.MethodSource)) {
-      const msource = new MethodSourceTranspiler("", true).transpile(m, traversal).getCode().replace("await ", "");
+      // the handler method is registered as a reference, not called
+      const msource = new MethodSourceTranspiler("", true, false).transpile(m, traversal).getCode().replace("await ", "");
       const lastDot = msource.lastIndexOf(".");
       const receiver = lastDot === -1 ? "this" : msource.substring(0, lastDot);
       methods.push(`{method: ${msource}, receiver: ${receiver}}`);
@@ -39,7 +40,7 @@ export class SetHandlerTranspiler implements IStatementTranspiler {
       }
     }
 
-    let f: string | undefined = undefined;
+    let f: string | undefined;
     const forExpression = node.findExpressionAfterToken("FOR");
     if (forExpression?.get() instanceof abaplint.Expressions.Source) {
       f = new SourceTranspiler().transpile(forExpression, traversal).getCode();

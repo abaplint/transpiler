@@ -238,7 +238,7 @@ return SUPER_METHOD.call(this${input === "" ? "" : ", " + input});
 /////////////////////////////
 
   private buildDefault(parameterDefault: abaplint.Nodes.ExpressionNode, traversal: Traversal, filename: string | undefined) {
-    let val = "";
+    let val: string;
     if (parameterDefault.get() instanceof abaplint.Expressions.Constant) {
       val = new ConstantTranspiler().transpile(parameterDefault, traversal).getCode();
     } else if (parameterDefault.get() instanceof abaplint.Expressions.FieldChain) {
@@ -250,7 +250,7 @@ return SUPER_METHOD.call(this${input === "" ? "" : ", " + input});
   }
 
   private buildDefaultFallback(parameterDefault: abaplint.Nodes.ExpressionNode, traversal: Traversal, filename: string | undefined) {
-    let val = "";
+    let val: string;
     const firstTokenLower = parameterDefault.getFirstToken().getStr().toLowerCase();
     const concat = parameterDefault.concatTokens().toLowerCase();
     if (firstTokenLower === "abap_true") {

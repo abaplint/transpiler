@@ -18,7 +18,7 @@ export function binarySearchFromRow(array: readonly any[], left: number, right: 
 //    console.dir(left + ", " + right + ", " + middle);
 
     const a = array[middle];
-    let row: any = undefined;
+    let row: any;
     if (usesTableLine === false && isStructured === true) {
       row = a.get();
     } else {
@@ -34,7 +34,7 @@ export function binarySearchFromRow(array: readonly any[], left: number, right: 
   }
 
   const a = array[left];
-  let row: any = undefined;
+  let row: any;
   if (usesTableLine === false && isStructured === true) {
     row = a.get();
   } else {
