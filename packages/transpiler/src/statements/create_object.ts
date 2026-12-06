@@ -5,6 +5,7 @@ import {Chunk} from "../chunk";
 import {FieldChainTranspiler} from "../expressions";
 import {UniqueIdentifier} from "../unique_identifier";
 import {UnknownTypesEnum} from "../types";
+import {CallTranspiler} from "./call";
 
 export class CreateObjectTranspiler implements IStatementTranspiler {
 
@@ -63,7 +64,15 @@ export class CreateObjectTranspiler implements IStatementTranspiler {
       }
       clas = id;
     }
-    ret += target + ".set(await (new " + clas + "()).constructor_(" + para + "));";
+    const create = target + ".set(await (new " + clas + "()).constructor_(" + para + "));";
+    // EXCEPTIONS: a classic exception raised by the constructor sets sy-subrc, the target is not changed
+    const exceptions = node.findDirectExpression(abaplint.Expressions.ParameterListExceptions);
+    if (exceptions) {
+      const build = CallTranspiler.buildExceptions(exceptions);
+      ret += build.pre + create + build.post;
+    } else {
+      ret += create;
+    }
 
     return new Chunk(ret);
   }
