@@ -27,7 +27,7 @@
   "author": "abaplint",
   "license": "MIT",
   "devDependencies": {
-    "@abaplint/core": "^2.120.135",
+    "@abaplint/core": "^2.120.137",
     "@abaplint/transpiler": "^2.14.46",
     "@types/node": "^26.6.6",
     "@types/progress": "^2.0.7",
