@@ -360,7 +360,7 @@ WRITE / time.`;
 PARAMETERS p_prog TYPE i.
 %_p_prog_%_app_%-text = 'Program'.
 WRITE 'ran'.`;
-    const js = await run(code, true);
+    const js = await run(code);
     const f = new AsyncFunction("abap", js);
     await f(abap);
     expect(abap.console.get()).to.equal("ran");
