@@ -6,7 +6,7 @@ import {UnknownTypesEnum} from "../../packages/transpiler/src/types";
 let abap: ABAP;
 
 async function run(contents: string, skipVersionCheck = false) {
-  return runFiles(abap, [{filename: "zfoobar_move.prog.abap", contents}], {skipVersionCheck});
+  return runFiles(abap, [{filename: "zfoobar_move.prog1.abap", contents}], {skipVersionCheck});
 }
 
 describe("Running statements - MOVE", () => {
@@ -382,8 +382,8 @@ START-OF-SELECTION.
   WRITE 'before'.
   DATA result TYPE i.
   result = lcl=>run( io = NEW zcl_not_there( ) ).`;
-    const js = await runFiles(abap, [{filename: "zfoobar_move.prog.abap", contents: code}],
-                              {skipVersionCheck: true, unknownTypes: UnknownTypesEnum.runtimeError, ignoreSyntaxCheck: true});
+    const js = await runFiles(abap, [{filename: "zfoobar_move.prog2.abap", contents: code}],
+                              {skipVersionCheck: false, unknownTypes: UnknownTypesEnum.runtimeError, ignoreSyntaxCheck: true});
     const f = new AsyncFunction("abap", js);
     let message = "";
     try {
