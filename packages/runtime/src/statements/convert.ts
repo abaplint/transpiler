@@ -103,7 +103,7 @@ export function convert(source: IConvertSource, target: IConvertTarget) {
 
 ////////////////////////
 
-  let zoned: Temporal.ZonedDateTime | undefined = undefined;
+  let zoned: Temporal.ZonedDateTime | undefined;
   if (utclong !== "") {
     if (utclong === "0000-00-00 00:00:00.0000000") {
       target.date?.clear();

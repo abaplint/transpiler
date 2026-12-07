@@ -90,4 +90,32 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal(`yes`);
   });
 
+  it("field symbol of a table, key with a value", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         name TYPE string,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA tab TYPE ty_rows.
+DATA lv_name TYPE string VALUE 'B'.
+FIELD-SYMBOLS <rows> TYPE ty_rows.
+ASSIGN tab TO <rows>.
+INSERT VALUE #( name = 'A' ) INTO TABLE <rows>.
+INSERT VALUE #( name = 'B' ) INTO TABLE <rows>.
+IF line_exists( <rows>[ name = lv_name ] ).
+  WRITE / 'yes'.
+ELSE.
+  WRITE / 'no'.
+ENDIF.
+IF line_exists( <rows>[ name = 'C' ] ).
+  WRITE / 'yes'.
+ELSE.
+  WRITE / 'no'.
+ENDIF.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("yes\nno");
+  });
+
 });

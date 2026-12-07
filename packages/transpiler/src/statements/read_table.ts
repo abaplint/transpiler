@@ -100,7 +100,7 @@ export class ReadTableTranspiler implements IStatementTranspiler {
 
         const s = traversal.traverse(source).getCode();
 
-        let field = "";
+        let field: string;
         let key = left.concatTokens().toLowerCase();
         // the component name is a JS object key, computed at runtime for a dynamic variable
         let keyExpression = "";

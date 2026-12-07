@@ -9,7 +9,7 @@ export interface ISplitOptions {
 }
 
 export function split(param: ISplitOptions) {
-  let source = "";
+  let source: string;
   if (typeof param.source === "string") {
     source = param.source;
   } else if (param.source instanceof Character) {

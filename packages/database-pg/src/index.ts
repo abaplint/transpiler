@@ -264,7 +264,7 @@ export class PostgresDatabaseClient implements DB.DatabaseClient {
       await this.connect();
     }
 
-    let res: undefined | pg.QueryResult<any> = undefined;
+    let res: undefined | pg.QueryResult<any>;
 
     options.select = options.select.replace(/ UP TO (\d+) ROWS(.*)/i, "$2 LIMIT $1");
     if (options.primaryKey) {

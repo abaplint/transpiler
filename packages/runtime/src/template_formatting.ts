@@ -88,7 +88,7 @@ function floatDecimals(value: DecimalDigits, decimals: number): string {
 /** the value written as a mantissa times ten to the exponent, a sign and at least two exponent digits */
 function withExponent(value: DecimalDigits, exponent: number, decimals?: number, floatLimit = false): string {
   const mantissa = {...value, point: value.point - exponent};
-  let text = "";
+  let text: string;
   if (decimals === undefined) {
     text = digitsToText(mantissa);
   } else if (floatLimit) {
@@ -146,7 +146,7 @@ function isNumeric(source: unknown): boolean {
 }
 
 export function templateFormatting(source: ICharacter | INumeric | number | string, options?: options): string {
-  let text = "";
+  let text: string;
 
   if (source instanceof FieldSymbol) {
     if (source.getPointer() === undefined) {
