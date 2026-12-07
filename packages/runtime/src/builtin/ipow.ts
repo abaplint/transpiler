@@ -23,7 +23,7 @@ export function ipow(input: {base: Operand, exp: Operand}) {
     }
   }
 
-  let base: number | undefined = undefined;
+  let base: number | undefined;
   if (typeof input.base === "number") {
     base = input.base;
   } else if ( typeof input.base === "string") {
@@ -32,7 +32,7 @@ export function ipow(input: {base: Operand, exp: Operand}) {
     base = parseFloat(input.base.get().toString());
   }
 
-  let exp: number | undefined = undefined;
+  let exp: number | undefined;
   if (typeof input.exp === "number") {
     exp = input.exp;
   } else if ( typeof input.exp === "string") {

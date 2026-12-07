@@ -28,7 +28,7 @@ export function setBit(number: INumeric, hex: XString | Hex | HexUInt8, val?: IN
     }
 
     let pre = "";
-    let byte = "";
+    let byte: string;
     let post = "";
     if (hexFull.length > 2) {
       if (byteNum > 1) {

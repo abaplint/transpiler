@@ -66,7 +66,7 @@ export function concatenate(input: IConcatenateInput) {
     let result = "";
 
     for (const source of input.source) {
-      let val = "";
+      let val: string;
       if (source instanceof Table) {
         throw new Error("concatenate, error: input is table");
       } else if (typeof source === "string" || typeof source === "number") {
