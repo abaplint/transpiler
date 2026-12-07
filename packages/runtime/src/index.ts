@@ -24,6 +24,7 @@ import {ABAPEventing} from "./abap_eventing";
 import {isLineNotFound} from "./is_line_not_found";
 import {parametersCall} from "./parameters_call";
 import {alphaIn} from "./alpha";
+import {atMask, atSameKey} from "./control_level";
 import {DatasetHost} from "./dataset/dataset";
 import {throwRefIsInitial} from "./throw_error";
 
@@ -85,6 +86,8 @@ export class ABAP {
   public eventing = new ABAPEventing();
   public alphaIn = alphaIn;
   public throwRefIsInitial = throwRefIsInitial;
+  public atMask = atMask;
+  public atSameKey = atSameKey;
 
   public IntegerFactory = IntegerFactory;
   public CharacterFactory = CharacterFactory;
