@@ -58,4 +58,49 @@ WRITE val.`;
     expect(abap.console.get()).to.equal("l");
   });
 
+  it("segment, empty value raises", async () => {
+    const code = `
+DATA val TYPE string.
+val = segment( val = \`\` index = 1 sep = \`,\` ).
+WRITE val.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    let raised = "";
+    try {
+      await f(abap);
+    } catch (e) {
+      raised = e.toString();
+    }
+    expect(raised).to.contain("CX_SY_STRG_PAR_VAL");
+    expect(abap.console.get()).to.equal("");
+  });
+
+  it("segment, empty value, negative index raises", async () => {
+    const code = `
+DATA val TYPE string.
+val = segment( val = \`\` index = -1 sep = \`,\` ).
+WRITE val.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    let raised = "";
+    try {
+      await f(abap);
+    } catch (e) {
+      raised = e.toString();
+    }
+    expect(raised).to.contain("CX_SY_STRG_PAR_VAL");
+    expect(abap.console.get()).to.equal("");
+  });
+
+  it("segment, an empty segment of a value that is not empty", async () => {
+    const code = `
+DATA val TYPE string.
+val = segment( val = \`,b\` index = 1 sep = \`,\` ).
+WRITE |[{ val }]|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("[]");
+  });
+
 });
