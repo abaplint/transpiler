@@ -767,4 +767,94 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("after\n200\nafter\n2000\n20");
   });
 
+  it("MOVE of REF TO data into a typed reference through a generic field symbol, OBJECTS_NOT_COMPATIBLE", async () => {
+    const code = `
+DATA str TYPE string.
+DATA generic TYPE REF TO data.
+DATA typed TYPE REF TO string.
+FIELD-SYMBOLS <fs> TYPE any.
+generic = REF #( str ).
+ASSIGN typed TO <fs>.
+<fs> = generic.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+      expect.fail();
+    } catch(e) {
+      expect(e.toString()).to.contain("OBJECTS_NOT_COMPATIBLE");
+    }
+  });
+
+  it("MOVE of REF TO i into REF TO string through a generic field symbol, OBJECTS_NOT_COMPATIBLE", async () => {
+    const code = `
+DATA int TYPE REF TO i.
+DATA typed TYPE REF TO string.
+FIELD-SYMBOLS <fs> TYPE any.
+int = NEW #( ).
+ASSIGN typed TO <fs>.
+<fs> = int.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+      expect.fail();
+    } catch(e) {
+      expect(e.toString()).to.contain("OBJECTS_NOT_COMPATIBLE");
+    }
+  });
+
+  it("MOVE of a typed reference into REF TO data through a generic field symbol", async () => {
+    const code = `
+DATA str TYPE string VALUE 'hello'.
+DATA generic TYPE REF TO data.
+DATA typed TYPE REF TO string.
+FIELD-SYMBOLS <fs> TYPE any.
+FIELD-SYMBOLS <val> TYPE string.
+typed = REF #( str ).
+ASSIGN generic TO <fs>.
+<fs> = typed.
+ASSIGN generic->* TO <val>.
+WRITE <val>.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("hello");
+  });
+
+  it("down-cast of REF TO data into a typed reference through a generic field symbol", async () => {
+    const code = `
+DATA str TYPE string VALUE 'hello'.
+DATA generic TYPE REF TO data.
+DATA typed TYPE REF TO string.
+FIELD-SYMBOLS <fs> TYPE any.
+generic = REF #( str ).
+ASSIGN typed TO <fs>.
+<fs> ?= generic.
+WRITE typed->*.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("hello");
+  });
+
+  it("down-cast of REF TO data pointing to an integer into REF TO string, CX_SY_MOVE_CAST_ERROR", async () => {
+    class MoveCastError extends Error {}
+    abap.Classes["CX_SY_MOVE_CAST_ERROR"] = MoveCastError;
+    const code = `
+DATA int TYPE i.
+DATA generic TYPE REF TO data.
+DATA typed TYPE REF TO string.
+generic = REF #( int ).
+typed ?= generic.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+      expect.fail();
+    } catch(e) {
+      expect(e).to.be.instanceOf(MoveCastError);
+    }
+  });
+
 });
