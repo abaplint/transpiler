@@ -3,15 +3,11 @@ import {Character, DecFloat34, FieldSymbol, Float, Hex, Integer, Integer8, Packe
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {String} from "../types/string";
-import {parse} from "./_parse";
+import {isIntegerCharacter, parseOperand} from "./_parse";
 import {asFloat, int8Value, isFloatWithInteger8} from "./_float_integer8";
 import {decFloat34Result, isDecFloat34Operand, isPackedCalculation, packedDecimals, packedResult, toDecimal} from "./_decfloat";
 import {addDecimal} from "../types/_decimal";
 import {packedCalculation} from "./_packed";
-
-function isIntegerCharacter(value: String | Character): boolean {
-  return value.get().trim().length > 0 && Number.isInteger(Number(value.get()));
-}
 
 export function add(left: INumeric | ICharacter | string | number | Float | Integer | Hex | FieldSymbol,
                     right: INumeric | ICharacter | string | number  | Float | Integer | Hex | FieldSymbol):
@@ -72,6 +68,6 @@ export function add(left: INumeric | ICharacter | string | number | Float | Inte
     return add(left, right.getPointer());
   }
 
-  const ret = new Float().set(parse(left) + parse(right));
+  const ret = new Float().set(parseOperand(left) + parseOperand(right));
   return ret;
 }

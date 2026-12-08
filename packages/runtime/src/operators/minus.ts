@@ -2,7 +2,7 @@ import {int8Result} from "../types/integer8";
 import {Character, DecFloat34, FieldSymbol, Float, Integer, Integer8, Packed} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
-import {parse} from "./_parse";
+import {isIntegerCharacter, parseOperand} from "./_parse";
 import {asFloat, int8Value, isFloatWithInteger8} from "./_float_integer8";
 import {String} from "../types/string";
 import {decFloat34Result, isDecFloat34Operand, isPackedCalculation, packedDecimals, packedResult, toDecimal} from "./_decfloat";
@@ -61,11 +61,11 @@ export function minus(left: INumeric | ICharacter | string | Integer8 | number |
   } else if (typeof right === "number" && Number.isInteger(right) && left instanceof Integer) {
     return new Integer().set(left.get() - right);
 
-  } else if ((left instanceof String || left instanceof Character) && Number.isInteger(Number(left.get())) && right instanceof Integer) {
+  } else if ((left instanceof String || left instanceof Character) && isIntegerCharacter(left) && right instanceof Integer) {
     return new Integer().set(Number.parseInt(left.get(), 10) - right.get()).clearIntegerCalculationType();
-  } else if ((right instanceof String || right instanceof Character) && Number.isInteger(Number(right)) && left instanceof Integer) {
+  } else if ((right instanceof String || right instanceof Character) && isIntegerCharacter(right) && left instanceof Integer) {
     return new Integer().set(left.get() - Number.parseInt(right.get(), 10)).clearIntegerCalculationType();
   }
 
-  return new Float().set(parse(left) - parse(right));
+  return new Float().set(parseOperand(left) - parseOperand(right));
 }
