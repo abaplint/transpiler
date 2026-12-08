@@ -8,6 +8,25 @@ Call `abap_transpile` on the command line, see example in
 
 https://github.com/larshp/abap-advent-2020/blob/main/package.json#L8
 
+`WRITE '@KERNEL <js>'.` emits the literal as raw JavaScript, which runs with
+the privileges of the host. To restrict it, set `options.kernel.allow` to the
+list of regular expressions (matched case insensitively against the object
+name) that may use it, an empty list allows none. A `@KERNEL` literal in any
+other object fails the transpile with the issue of the abaplint rule
+`forbidden_kernel_write`, naming file and line. Libraries
+are allowed the same way, by listing the object name patterns they use, for
+example `"^CL_"` and `"^KERNEL_"` for open-abap-core:
+
+```json
+{
+  "options": {
+    "kernel": {"allow": ["^CL_", "^KERNEL_", "^ZCL_MY_FFI$"]}
+  }
+}
+```
+
+Omit `kernel` to allow `@KERNEL` everywhere (the default).
+
 ## Output layout
 
 The CLI writes generated project files into `output_folder/project/`. All
@@ -63,7 +82,11 @@ Imports and registered MIME filenames reference the new paths.
 Shared initialization scripts and test runners remain at the output root.
 Run programs with `node output/project/zapp.prog.mjs`; run project unit tests
 with `node output/index.mjs`. Importing a program module, eg. for its unit tests,
-does not run the program; call its exported `$main()` to run it. When migrating from flat output, rebuild a clean
+does not run the program; call its exported `$main()` to run it. The unit test
+runner takes `--skip-critical` or `--only-critical`, `--keep-going` to run the
+remaining tests after a failing one and exit with 1 at the end, and
+`--filter <text>` to run only the test methods whose `OBJECT: localclass->method`
+contains the text. When migrating from flat output, rebuild a clean
 generated output directory and update scripts that reference individual
 modules or assets.
 

@@ -61,7 +61,7 @@ function shift_character_mode(target: ICharacter, options?: IShiftOptions) {
       }
     }
   } else if (options?.to) {
-    let to = "";
+    let to: string;
     if (typeof options.to === "string") {
       to = options.to;
     } else {
@@ -127,7 +127,7 @@ function shift_byte_mode(target: ICharacter, options?: IShiftOptions) {
       }
     }
   } else if (options?.to) {
-    let to = "";
+    let to: string;
     if (typeof options.to === "string") {
       to = options.to;
     } else {

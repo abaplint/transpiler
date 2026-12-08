@@ -124,12 +124,16 @@ export class DatabaseSetup {
     };
 
     // INSERT data
+    // the ICF service tree is built from all SICF objects at once, as services share parent nodes
+    const services: abaplint.Objects.ICFService[] = [];
     for (const obj of this.reg.getObjects()) {
       if (options?.populateTables?.tadir !== false) {
         add(populateTables.insertTADIR(obj));
       }
 
-      if (obj instanceof abaplint.Objects.MessageClass) {
+      if (obj instanceof abaplint.Objects.ICFService) {
+        services.push(obj);
+      } else if (obj instanceof abaplint.Objects.MessageClass) {
         addAll(populateTables.insertT100(obj));
       } else if (options?.populateTables?.wwwparams !== false
           && obj instanceof abaplint.Objects.WebMIME) {
@@ -153,6 +157,9 @@ export class DatabaseSetup {
           addAll(populateTables.insertSEOSUBCOTX(obj));
         }
       }
+    }
+    if (options?.populateTables?.sicf !== false) {
+      addAll(populateTables.insertSICF(services));
     }
     add(populateTables.insertT000());
     return insert;

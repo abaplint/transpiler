@@ -4,7 +4,7 @@ import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {compareDecFloat34} from "../operators/_decfloat";
 import {compareDecimal} from "../types/_decimal";
-import {int8Operand} from "./_int8";
+import {compareInt8} from "./_int8";
 import {compareNumc} from "./_numc";
 
 function compareTables(left: Table | HashedTable, right: Table | HashedTable): boolean {
@@ -150,7 +150,7 @@ export function eq(
       // exception?
       return false;
     }
-    return int8Operand(left) === int8Operand(right);
+    return compareInt8(left, right) === 0;
   }
 
 // for performance, do the typicaly/easy cases first
@@ -165,7 +165,6 @@ export function eq(
       return toInteger(right.get(), false) === left.get();
     } else if (left instanceof String
         || left instanceof XString
-        || left instanceof Numc
         || left instanceof HexUInt8
         || left instanceof Hex) {
       return right.getTrimEnd() === left.get();
@@ -177,13 +176,11 @@ export function eq(
       return right.get() === left.get();
     }
   } else if (right instanceof Numc) {
-    if (left instanceof Numc && right.getLength() === left.getLength()) {
-      return right.get() === left.get();
-    } else if (left instanceof Integer) {
+    if (left instanceof Integer) {
       return left.get() === parseInt(right.get(), 10);
     }
   } else if (right instanceof Integer) {
-    if (left instanceof Integer || left instanceof Integer8) {
+    if (left instanceof Integer) {
       return right.get() === left.get();
     } else if (left instanceof Character) {
       return (parseInt(left.get(), 10) || 0) === right.get();
@@ -250,28 +247,11 @@ export function eq(
       return right.get() === left.get();
     } else if (left instanceof Integer) {
       return right.get() === left.get();
-    } else if (left instanceof DecFloat34) {
-      return right.get() === left.getRaw();
-    }
-  } else if (right instanceof Integer8) {
-    if (left instanceof Integer
-        || left instanceof Integer8
-        || left instanceof Packed) {
-      return right.get() === left.get();
-    } else if (left instanceof Float) {
-      return right.get() === left.getRaw();
     }
   } else if (right instanceof Float) {
     if (left instanceof Float) {
       return right.getRaw() === left.getRaw();
-    } else if (left instanceof Integer
-        || left instanceof Integer8) {
-      return right.getRaw() === left.get();
-    }
-  } else if (right instanceof DecFloat34) {
-    if (left instanceof Float || left instanceof DecFloat34) {
-      return right.getRaw() === left.getRaw();
-    } else if (left instanceof Integer || left instanceof Packed) {
+    } else if (left instanceof Integer) {
       return right.getRaw() === left.get();
     }
   }
@@ -285,7 +265,7 @@ export function eq(
     return compareStructures(left, right);
   }
 
-  let l: number | string | undefined = undefined;
+  let l: number | string | undefined;
   if (left instanceof Character) {
     l = left.getTrimEnd();
   } else if (left instanceof Date) {
@@ -298,7 +278,7 @@ export function eq(
     l = left;
   }
 
-  let r: number | string | undefined = undefined;
+  let r: number | string | undefined;
   if (right instanceof Character) {
     r = right.getTrimEnd();
   } else if (right instanceof Date) {
@@ -337,14 +317,6 @@ export function eq(
       l = left.getRaw();
       r = Number(r);
     }
-  }
-
-  if (right instanceof Numc && left instanceof Integer) {
-    l = left.get();
-    r = parseInt(right.get(), 10);
-  } else if (right instanceof Integer && left instanceof Numc) {
-    r = right.get();
-    l = parseInt(left.get(), 10);
   }
 
   // assumption: typically no casts are required, so start checking if the types doesnt match

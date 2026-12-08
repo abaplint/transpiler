@@ -6,7 +6,7 @@ import {Integer} from "../types/integer";
 import {compareDecFloat34} from "../operators/_decfloat";
 import {referenceIdentity} from "../types/_reference_identity";
 import {eq} from "./eq";
-import {int8Operand} from "./_int8";
+import {compareInt8} from "./_int8";
 import {compareNumc} from "./_numc";
 
 export function gt(
@@ -28,29 +28,13 @@ export function gt(
       return left.getRaw() > right.get();
     } else if (left instanceof Character) {
       return parse(left) > right.get();
-    } else if (left instanceof Integer8) {
-      const l = left.get();
-      const r = BigInt(right.get());
-      return l > r;
     }
   } else if (right instanceof Float) {
     if (left instanceof Float) {
       return left.getRaw() > right.getRaw();
     } else if (left instanceof Integer) {
       return left.get() > right.getRaw();
-    } else if (left instanceof Integer8) {
-      const l = left.get();
-      const r = BigInt(right.getRaw());
-      return l > r;
     }
-  } else if (right instanceof Integer8) {
-    if (left instanceof Table || left instanceof HashedTable) {
-      throw new Error("runtime_todo, gt TABLE");
-    }
-    return int8Operand(left) > int8Operand(right);
-  } else if (left instanceof Integer8 && (right instanceof Hex || right instanceof HexUInt8)) {
-    // the x field is converted to int8, not compared as bytes
-    return left.get() > int8Operand(right);
   }
 
   if (left instanceof FieldSymbol) {
@@ -91,14 +75,11 @@ export function gt(
     return false;
   } else if (left instanceof Table || right instanceof Table || left instanceof HashedTable || right instanceof HashedTable) {
     throw new Error("runtime_todo, gt TABLE");
+  } else if (left instanceof Integer8 || right instanceof Integer8) {
+    // before the hex check: an x field is converted to int8, not compared as bytes
+    return compareInt8(left, right) > 0;
   } else if (left instanceof Hex || right instanceof Hex || left instanceof HexUInt8 || right instanceof HexUInt8) {
     return gt_with_hex(left, right);
-  }
-
-  if (left instanceof Integer8) {
-    const l = left.get();
-    const r = BigInt(parse(right as any));
-    return l > r;
   }
 
   if (left instanceof Structure || right instanceof Structure) {
@@ -110,7 +91,7 @@ export function gt(
     return gtStructures(left as Structure, right);
   }
 
-  let l: number | string | undefined = undefined;
+  let l: number | string | undefined;
   if (typeof left === "number" || typeof left === "string") {
     l = left;
   } else if (left instanceof Float || left instanceof DecFloat34) {
@@ -119,7 +100,7 @@ export function gt(
     l = left.get();
   }
 
-  let r: number | string | undefined = undefined;
+  let r: number | string | undefined;
   if (typeof right === "number" || typeof right === "string") {
     r = right;
   } else if (right instanceof Float || right instanceof DecFloat34) {
@@ -166,7 +147,7 @@ function gt_with_hex(
 function get_hex_from_parameter(
   comparison_part: number | string | ICharacter | INumeric | ABAPObject | Structure | Table | Integer8): string {
 // todo: optimize?
-  let hex_from_parameter = "";
+  let hex_from_parameter: string;
 
   switch (typeof comparison_part) {
     case "number":

@@ -1092,4 +1092,240 @@ ENDLOOP.`;
     expect(abap.console.get()).to.equal("0\n1\n2\n4");
   });
 
+  it("DELETE TABLE FROM wa, hashed table, row found, sy-subrc 0", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         other TYPE i,
+         plain TYPE i,
+         third TYPE i,
+       END OF ty_row.
+DATA lt TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY other plain.
+DATA ls TYPE ty_row.
+ls-other = 0. ls-plain = 100. ls-third = 1. INSERT ls INTO TABLE lt.
+ls-other = 0. ls-plain = 200. ls-third = 2. INSERT ls INTO TABLE lt.
+ls-other = 1. ls-plain = 200. ls-third = 3. INSERT ls INTO TABLE lt.
+CLEAR ls.
+ls-other = 0. ls-plain = 200.
+sy-subrc = 4.
+DELETE TABLE lt FROM ls.
+WRITE / sy-subrc.
+LOOP AT lt INTO ls.
+  WRITE / ls-third.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n1\n3");
+  });
+
+  it("DELETE TABLE FROM wa, hashed table, no row found, sy-subrc 4", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         other TYPE i,
+         plain TYPE i,
+         third TYPE i,
+       END OF ty_row.
+DATA lt TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY other plain.
+DATA ls TYPE ty_row.
+ls-other = 0. ls-plain = 100. ls-third = 1. INSERT ls INTO TABLE lt.
+ls-other = 0. ls-plain = 200. ls-third = 2. INSERT ls INTO TABLE lt.
+ls-other = 1. ls-plain = 200. ls-third = 3. INSERT ls INTO TABLE lt.
+CLEAR ls.
+ls-other = 0. ls-plain = 999.
+sy-subrc = 0.
+DELETE TABLE lt FROM ls.
+WRITE / sy-subrc.
+LOOP AT lt INTO ls.
+  WRITE / ls-third.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("4\n1\n2\n3");
+  });
+
+  it("DELETE TABLE FROM wa, hashed table, same row twice", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         other TYPE i,
+         plain TYPE i,
+         third TYPE i,
+       END OF ty_row.
+DATA lt TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY other plain.
+DATA ls TYPE ty_row.
+ls-other = 0. ls-plain = 100. ls-third = 1. INSERT ls INTO TABLE lt.
+ls-other = 0. ls-plain = 200. ls-third = 2. INSERT ls INTO TABLE lt.
+ls-other = 1. ls-plain = 200. ls-third = 3. INSERT ls INTO TABLE lt.
+CLEAR ls.
+ls-other = 0. ls-plain = 200.
+DELETE TABLE lt FROM ls.
+WRITE / sy-subrc.
+DELETE TABLE lt FROM ls.
+WRITE / sy-subrc.
+LOOP AT lt INTO ls.
+  WRITE / ls-third.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n4\n1\n3");
+  });
+
+  it("DELETE TABLE FROM wa, hashed table, key table_line, sy-subrc", async () => {
+    const code = `
+DATA lt TYPE HASHED TABLE OF i WITH UNIQUE KEY table_line.
+DATA lv TYPE i.
+INSERT 10 INTO TABLE lt.
+INSERT 20 INTO TABLE lt.
+INSERT 30 INTO TABLE lt.
+lv = 20.
+sy-subrc = 4.
+DELETE TABLE lt FROM lv.
+WRITE / sy-subrc.
+lv = 99.
+DELETE TABLE lt FROM lv.
+WRITE / sy-subrc.
+LOOP AT lt INTO lv.
+  WRITE / lv.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n4\n10\n30");
+  });
+
+  it("DELETE, short form in LOOP, hashed table", async () => {
+    const code = `
+DATA lt TYPE HASHED TABLE OF i WITH UNIQUE KEY table_line.
+DATA lv TYPE i.
+INSERT 10 INTO TABLE lt.
+INSERT 20 INTO TABLE lt.
+INSERT 30 INTO TABLE lt.
+LOOP AT lt INTO lv.
+  IF lv = 20.
+    DELETE lt.
+  ENDIF.
+ENDLOOP.
+WRITE / lines( lt ).
+LOOP AT lt INTO lv.
+  WRITE / lv.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("2\n10\n30");
+  });
+
+  it("DELETE, short form in LOOP, hashed table, structured key, every row", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         other TYPE i,
+         plain TYPE c LENGTH 1,
+         value TYPE i,
+       END OF ty_row.
+DATA lt TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY other plain.
+DATA ls LIKE LINE OF lt.
+DATA lv_seen TYPE i.
+ls-other = 1. ls-plain = 'a'. ls-value = 5. INSERT ls INTO TABLE lt.
+ls-other = 1. ls-plain = 'b'. ls-value = 6. INSERT ls INTO TABLE lt.
+ls-other = 2. ls-plain = 'a'. ls-value = 7. INSERT ls INTO TABLE lt.
+LOOP AT lt INTO ls.
+  lv_seen = lv_seen + 1.
+  DELETE lt.
+ENDLOOP.
+WRITE / lv_seen.
+WRITE / lines( lt ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("3\n0");
+  });
+
+  it("DELETE WHERE, hashed table, a secondary key read before sees the row gone", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE i,
+         s TYPE i,
+       END OF ty_row.
+DATA lt TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY k
+  WITH NON-UNIQUE SORTED KEY sk COMPONENTS s.
+DATA ls LIKE LINE OF lt.
+ls-k = 1. ls-s = 30. INSERT ls INTO TABLE lt.
+ls-k = 2. ls-s = 10. INSERT ls INTO TABLE lt.
+ls-k = 3. ls-s = 20. INSERT ls INTO TABLE lt.
+LOOP AT lt INTO ls USING KEY sk.
+  WRITE / ls-k.
+ENDLOOP.
+DELETE lt WHERE k = 2.
+LOOP AT lt INTO ls USING KEY sk.
+  WRITE / ls-k.
+ENDLOOP.
+DELETE TABLE lt WITH TABLE KEY k = 1.
+LOOP AT lt INTO ls USING KEY sk.
+  WRITE / ls-k.
+ENDLOOP.
+WRITE / lines( lt ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("2\n3\n1\n3\n1\n3\n1");
+  });
+
+  it("DELETE TABLE FROM field symbol, hashed table, sy-subrc", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         other TYPE i,
+         plain TYPE i,
+         third TYPE i,
+       END OF ty_row.
+DATA lt TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY other plain.
+DATA ls TYPE ty_row.
+ls-other = 0. ls-plain = 100. ls-third = 1. INSERT ls INTO TABLE lt.
+ls-other = 0. ls-plain = 200. ls-third = 2. INSERT ls INTO TABLE lt.
+ls-other = 1. ls-plain = 200. ls-third = 3. INSERT ls INTO TABLE lt.
+CLEAR ls.
+FIELD-SYMBOLS <ls> TYPE ty_row.
+ASSIGN ls TO <ls>.
+ls-other = 0. ls-plain = 200.
+sy-subrc = 4.
+DELETE TABLE lt FROM <ls>.
+WRITE / sy-subrc.
+ls-plain = 999.
+DELETE TABLE lt FROM <ls>.
+WRITE / sy-subrc.
+LOOP AT lt INTO ls.
+  WRITE / ls-third.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n4\n1\n3");
+  });
+
+  it("DELETE TABLE FROM a field symbol, hashed table with key table_line over a structure", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         a TYPE i,
+         b TYPE c LENGTH 2,
+       END OF ty_row.
+DATA lt TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY table_line.
+DATA ls TYPE ty_row.
+FIELD-SYMBOLS <ls> TYPE ty_row.
+ls-a = 1. ls-b = 'x'. INSERT ls INTO TABLE lt.
+ls-a = 2. ls-b = 'y'. INSERT ls INTO TABLE lt.
+ls-a = 1. ls-b = 'x'.
+ASSIGN ls TO <ls>.
+DELETE TABLE lt FROM <ls>.
+WRITE / sy-subrc.
+DELETE TABLE lt FROM <ls>.
+WRITE / sy-subrc.
+LOOP AT lt INTO ls.
+  WRITE / ls-a.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n4\n2");
+  });
+
 });

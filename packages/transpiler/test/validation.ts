@@ -1,6 +1,7 @@
 import {expect} from "chai";
 import {runSingle} from "./_utils";
 import {Transpiler} from "../src";
+import {Validation} from "../src/validation";
 import * as abaplint from "@abaplint/core";
 
 describe("Validation", () => {
@@ -49,5 +50,105 @@ describe("Validation", () => {
     } catch (e) {
       expect(e.message).to.contain("allowed");
     }
+  });
+
+  it("leaves the registry's configuration as it found it", async () => {
+    const custom = new abaplint.Config(JSON.stringify({
+      global: {files: "/**/*.*"},
+      syntax: {version: abaplint.Version.v702, errorNamespace: "^(Z|Y)"},
+      rules: {line_length: {length: 10}},
+    }));
+    const original = JSON.parse(JSON.stringify(custom.get()));
+    const reg = new abaplint.Registry(custom).addFile(
+      new abaplint.MemoryFile("zfoobar.prog.abap", "DATA foo TYPE i.\nWRITE foo."));
+
+    const output = await new Transpiler().run(reg);
+
+    expect(output.objects.length).to.equal(1);
+    expect(reg.getConfig()).to.equal(custom);
+    expect(reg.getConfig().get()).to.deep.equal(original);
+    expect(reg.getConfig().getVersion()).to.equal(abaplint.Version.v702);
+    // the restored configuration is live again: line_length is not a transpiler rule
+    const keys = reg.findIssues().map(i => i.getKey());
+    expect(keys).to.include("line_length");
+    expect(keys).to.not.include("forbidden_identifier");
+  });
+
+  it("restores the configuration also when validation throws", async () => {
+    const custom = new abaplint.Config(JSON.stringify({
+      global: {files: "/**/*.*"},
+      syntax: {version: abaplint.Version.v702, errorNamespace: "^(Z|Y)"},
+      rules: {},
+    }));
+    const reg = new abaplint.Registry(custom).addFile(
+      new abaplint.MemoryFile("zfoobar.prog.abap", "WRITE foowrite."));
+
+    try {
+      await new Transpiler().run(reg);
+      expect.fail();
+    } catch (e) {
+      expect(e.message).to.contain("not found");
+    }
+    expect(reg.getConfig()).to.equal(custom);
+    expect(reg.getConfig().getVersion()).to.equal(abaplint.Version.v702);
+  });
+
+  describe("@KERNEL allow list", () => {
+    const kernelClass = (name: string) => new abaplint.MemoryFile(name.toLowerCase() + ".clas.abap", `
+CLASS ${name} DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-METHODS run.
+ENDCLASS.
+CLASS ${name} IMPLEMENTATION.
+  METHOD run.
+    WRITE '@KERNEL console.log("hello");'.
+  ENDMETHOD.
+ENDCLASS.`);
+
+    it("no option, everything allowed", async () => {
+      const reg = new abaplint.Registry().addFile(kernelClass("ZOTHER"));
+      const issues = new Validation().run(reg);
+      expect(issues.length).to.equal(0);
+    });
+
+    it("allowed object has no issue", async () => {
+      const reg = new abaplint.Registry().addFile(kernelClass("ZALLOWED_CLASS"));
+      const issues = new Validation({kernel: {allow: ["^ZALLOWED"]}}).run(reg);
+      expect(issues.length).to.equal(0);
+    });
+
+    it("other object gets forbidden_kernel_write with file and row", async () => {
+      const reg = new abaplint.Registry().addFile(kernelClass("ZOTHER")).addFile(kernelClass("ZALLOWED_CLASS"));
+      const issues = new Validation({kernel: {allow: ["^ZALLOWED"]}}).run(reg);
+      expect(issues.length).to.equal(1);
+      expect(issues[0].getKey()).to.equal("forbidden_kernel_write");
+      expect(issues[0].getFilename()).to.equal("zother.clas.abap");
+      expect(issues[0].getStart().getRow()).to.equal(8);
+      expect(issues[0].getMessage()).to.contain("ZOTHER");
+    });
+
+    it("empty allow list forbids every object", async () => {
+      const reg = new abaplint.Registry().addFile(kernelClass("ZALLOWED_CLASS"));
+      const issues = new Validation({kernel: {allow: []}}).run(reg);
+      expect(issues.length).to.equal(1);
+      expect(issues[0].getKey()).to.equal("forbidden_kernel_write");
+    });
+
+    it("patterns are matched case insensitively against the object name", async () => {
+      const reg = new abaplint.Registry().addFile(kernelClass("ZALLOWED_CLASS"));
+      const issues = new Validation({kernel: {allow: ["zallowed_class"]}}).run(reg);
+      expect(issues.length).to.equal(0);
+    });
+
+    it("the issue is thrown by run()", async () => {
+      const reg = new abaplint.Registry().addFile(kernelClass("ZOTHER"));
+      try {
+        await new Transpiler({kernel: {allow: ["^ZALLOWED"]}}).run(reg);
+        expect.fail();
+      } catch (e) {
+        expect(e.message).to.contain("forbidden_kernel_write");
+        expect(e.message).to.contain("zother.clas.abap:8");
+      }
+    });
   });
 });

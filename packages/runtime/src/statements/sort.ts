@@ -1,5 +1,5 @@
 import {FieldSymbol, HashedTable, Structure, Table, TableAccessType, TableKeyType, TableRowType} from "../types";
-import {eq, lt, gt, compareText} from "../compare";
+import {eq, lt, compareText} from "../compare";
 import {primaryKeyValues} from "../primary_key";
 
 export interface ISortOptions {
@@ -14,8 +14,8 @@ function compare(a: any, b: any, input: {component: string, descending?: boolean
   const componentName = input.component;
   const descending = input.descending;
 
-  let vala: any = undefined;
-  let valb: any = undefined;
+  let vala: any;
+  let valb: any;
 
   if (componentName === "table_line") {
     vala = a.get();
@@ -57,32 +57,22 @@ function compare(a: any, b: any, input: {component: string, descending?: boolean
     throw new Error("sort compare, wrong component name, " + componentName);
   }
 
-  if (input.text === true) {
-    const result = compareText(vala, valb);
-    return descending ? -result : result;
-  }
-
-  if (descending && gt(vala, valb))  {
-    return -1;
-  } else if (!descending && lt(vala, valb)) {
-    return -1;
-  } else if (eq(vala, valb)) {
-    return 0;
-  } else {
-    return 1;
-  }
+  return compareValues(vala, valb, input.text, descending);
 }
 
-function compareWholeRows(a: TableRowType, b: TableRowType, text?: boolean): number {
+/** -1, 0 or 1, reversed for descending; AS TEXT compares character-like values by the text environment */
+function compareValues(a: TableRowType, b: TableRowType, text?: boolean, descending?: boolean): number {
+  let result: number;
   if (text === true) {
-    return compareText(a, b);
+    result = compareText(a, b);
   } else if (eq(a, b)) {
-    return 0;
+    result = 0;
   } else if (lt(a, b)) {
-    return -1;
+    result = -1;
   } else {
-    return 1;
+    result = 1;
   }
+  return descending === true && result !== 0 ? -result : result;
 }
 
 export function compareRows(a: TableRowType, b: TableRowType, keyFields: readonly string[]): number {
@@ -90,7 +80,7 @@ export function compareRows(a: TableRowType, b: TableRowType, keyFields: readonl
     for (const keyField of keyFields) {
       const component = keyField.toLowerCase();
       const result = component === "table_line"
-        ? compareWholeRows(a, b)
+        ? compareValues(a, b)
         : compare(a, b, {component});
       if (result !== 0) {
         return result;
@@ -98,7 +88,7 @@ export function compareRows(a: TableRowType, b: TableRowType, keyFields: readonl
     }
     return 0;
   } else {
-    return compareWholeRows(a, b);
+    return compareValues(a, b);
   }
 }
 
@@ -142,8 +132,6 @@ export function sort(input: Table | FieldSymbol | any[], options?: ISortOptions)
     return;
   } else if (input instanceof Table && input.getRowType() instanceof Structure) {
     // without BY, rows of a structure are sorted by the primary key
-    const descending = options?.descending === true;
-    const text = options?.text === true;
     const keys = new Map<TableRowType, any[]>();
     for (const row of input.array()) {
       keys.set(row, primaryKeyValues(input, row));
@@ -152,32 +140,15 @@ export function sort(input: Table | FieldSymbol | any[], options?: ISortOptions)
       const keyA = keys.get(a)!;
       const keyB = keys.get(b)!;
       for (let i = 0; i < keyA.length; i++) {
-        const result = compareWholeRows(keyA[i], keyB[i], text);
+        const result = compareValues(keyA[i], keyB[i], options?.text, options?.descending);
         if (result !== 0) {
-          return descending ? -result : result;
+          return result;
         }
       }
       return 0;
     });
-  } else if (options?.text === true) {
-    const descending = options?.descending === true;
-    input.sort((a: TableRowType, b: TableRowType) => {
-      const result = compareText(a, b);
-      return descending ? -result : result;
-    });
   } else {
-    const descending = options?.descending === true;
-    input.sort((a: TableRowType, b: TableRowType) => {
-      if (eq(a,b)) {
-        return 0;
-      } else if (descending && gt(a,b))  {
-        return -1;
-      } else if (!descending && lt(a ,b)) {
-        return -1;
-      } else {
-        return 1;
-      }
-    });
+    input.sort((a: TableRowType, b: TableRowType) => compareValues(a, b, options?.text, options?.descending));
   }
 
 }

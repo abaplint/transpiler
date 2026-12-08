@@ -264,7 +264,7 @@ describe("Testing Unit Testing", () => {
     }
   });
 
-  async function dumpNrun(files: IFile[], database = true, importProg = false): Promise<string> {
+  async function dumpNrun(files: IFile[], database = true, importProg = false, args?: string[]): Promise<string> {
     const SETUP_NAME = "mysetup.mjs";
     const config: ITranspilerOptions = {
       addCommonJS: true,
@@ -326,7 +326,14 @@ export async function setup(abap, schemas, insert) {
       `import runtime from "../../packages/runtime/build/src/index.js";`);
     fs.writeFileSync(outputFolder + path.sep + "init.mjs", output.initializationScript);
 
-    const buf = childProcess.execFileSync(process.execPath, [path.join(outputFolder, "index.mjs")]);
+    // execFileSync blocks the event loop so the mocha timeout cannot fire, a hanging child must be killed here
+    if (args !== undefined) {
+      // runner arguments, a failing run is part of what is tested: its exit code is the first line
+      const res = childProcess.spawnSync(process.execPath, [path.join(outputFolder, "index.mjs"), ...args], {timeout: 30000, killSignal: "SIGKILL"});
+      return "exit " + res.status + "\n" + res.stdout.toString();
+    }
+
+    const buf = childProcess.execFileSync(process.execPath, [path.join(outputFolder, "index.mjs")], {timeout: 30000, killSignal: "SIGKILL"});
     return buf.toString();
   }
 
@@ -3482,6 +3489,108 @@ ENDCLASS.`;
     expect(cons.split("\n").slice(1, 4)).to.deep.equal(["from locals_def", "from locals_def", "from locals_def"]);
   });
 
+  // FOR TESTING methods inherited from a local ABSTRACT base: the runner listed the
+  // methods of each concrete class from its own definition, so a subclass with no
+  // methods of its own never ran
+  it("inherited test methods, abstract base with two concrete subclasses", async () => {
+    const clas = `
+    CLASS zcl_client DEFINITION PUBLIC.
+    ENDCLASS.
+    CLASS zcl_client IMPLEMENTATION.
+    ENDCLASS.`;
+    const tests = `
+    CLASS ltc_base DEFINITION ABSTRACT FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+      PROTECTED SECTION.
+        METHODS create ABSTRACT RETURNING VALUE(r) TYPE string.
+      PRIVATE SECTION.
+        METHODS it_works FOR TESTING.
+    ENDCLASS.
+    CLASS ltc_base IMPLEMENTATION.
+      METHOD it_works.
+        WRITE create( ).
+      ENDMETHOD.
+    ENDCLASS.
+
+    CLASS ltc_impl_a DEFINITION INHERITING FROM ltc_base FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+      PROTECTED SECTION.
+        METHODS create REDEFINITION.
+    ENDCLASS.
+    CLASS ltc_impl_a IMPLEMENTATION.
+      METHOD create.
+        r = 'from a'.
+      ENDMETHOD.
+    ENDCLASS.
+
+    CLASS ltc_impl_b DEFINITION INHERITING FROM ltc_base FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+      PROTECTED SECTION.
+        METHODS create REDEFINITION.
+      PRIVATE SECTION.
+        METHODS own FOR TESTING.
+    ENDCLASS.
+    CLASS ltc_impl_b IMPLEMENTATION.
+      METHOD create.
+        r = 'from b'.
+      ENDMETHOD.
+      METHOD own.
+        WRITE 'own'.
+      ENDMETHOD.
+    ENDCLASS.`;
+    const files = [
+      {filename: "zcl_client.clas.abap", contents: clas},
+      {filename: "zcl_client.clas.testclasses.abap", contents: tests},
+    ];
+    const cons = await dumpNrun(files, false);
+    // WRITE output has no trailing newline, so check the order of occurrence
+    let pos = -1;
+    for (const expected of [
+      "ZCL_CLIENT: running ltc_impl_a->it_works",
+      "from a",
+      "ZCL_CLIENT: running ltc_impl_b->it_works",
+      "from b",
+      "ZCL_CLIENT: running ltc_impl_b->own",
+      "own",
+    ]) {
+      const next = cons.indexOf(expected, pos + 1);
+      expect(next, expected).to.be.greaterThan(pos);
+      pos = next;
+    }
+    expect(cons).to.not.include("ltc_base");
+  });
+
+  it("inherited test methods, listed in the open runner script, the abstract base is not", async () => {
+    const clas = `
+    CLASS zcl_client DEFINITION PUBLIC.
+    ENDCLASS.
+    CLASS zcl_client IMPLEMENTATION.
+    ENDCLASS.`;
+    const tests = `
+    CLASS ltc_base DEFINITION ABSTRACT FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+      PRIVATE SECTION.
+        METHODS it_works FOR TESTING.
+    ENDCLASS.
+    CLASS ltc_base IMPLEMENTATION.
+      METHOD it_works.
+      ENDMETHOD.
+    ENDCLASS.
+
+    CLASS ltc_impl DEFINITION INHERITING FROM ltc_base FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+    ENDCLASS.
+    CLASS ltc_impl IMPLEMENTATION.
+    ENDCLASS.`;
+    const files = [
+      {filename: "zcl_client.clas.abap", contents: clas},
+      {filename: "zcl_client.clas.testclasses.abap", contents: tests},
+    ];
+    const memory = files.map(f => new abaplint.MemoryFile(f.filename, f.contents));
+    const reg: abaplint.IRegistry = new abaplint.Registry().addFiles(memory);
+    const output = await new Transpiler({addCommonJS: true}).run(reg);
+    expect(output.unitTestScriptOpen).to.include(`testclass_name.set("LTC_IMPL");`);
+    expect(output.unitTestScriptOpen).to.include(`method_name.set("IT_WORKS");`);
+    expect(output.unitTestScriptOpen).to.not.include(`testclass_name.set("LTC_BASE");`);
+    expect(output.unitTestScript).to.include(`localClass: "ltc_impl"`);
+    expect(output.unitTestScript).to.not.include(`localClass: "ltc_base"`);
+  });
+
   function progXml(name: string, subc: "1" | "I") {
     return `<?xml version="1.0" encoding="utf-8"?>
 <abapGit version="v1.0.0" serializer="LCL_OBJECT_PROG" serializer_version="v1.0.0">
@@ -4154,4 +4263,149 @@ ENDCLASS.`;
     expect(cons.split("\n")[1]).to.equal("0 0");
   });
 
+  describe("runner arguments", () => {
+    const clas = `
+    CLASS zcl_client DEFINITION PUBLIC.
+    ENDCLASS.
+    CLASS zcl_client IMPLEMENTATION.
+    ENDCLASS.`;
+    const tests = `
+    CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+      PRIVATE SECTION.
+        METHODS teardown.
+        METHODS test01 FOR TESTING.
+        METHODS test02 FOR TESTING.
+        METHODS test03 FOR TESTING.
+    ENDCLASS.
+    CLASS ltcl_test IMPLEMENTATION.
+      METHOD teardown.
+        WRITE / 'teardown'.
+      ENDMETHOD.
+      METHOD test01.
+        WRITE / 'one'.
+      ENDMETHOD.
+      METHOD test02.
+        ASSERT 1 = 2.
+      ENDMETHOD.
+      METHOD test03.
+        WRITE / 'three'.
+      ENDMETHOD.
+    ENDCLASS.`;
+    const files = [
+      {filename: "zcl_client.clas.abap", contents: clas},
+      {filename: "zcl_client.clas.testclasses.abap", contents: tests},
+    ];
+
+    it("runner-args-1, no arguments, the first failing test ends the run", async () => {
+      const cons = await dumpNrun(files, false, false, []);
+      expect(cons).to.include("exit 1");
+      expect(cons).to.include("running ltcl_test->test02");
+      expect(cons).to.not.include("running ltcl_test->test03");
+      expect(cons).to.not.include(", FAILED");
+    });
+
+    it("runner-args-2, keep-going runs the tests after a failing one", async () => {
+      const cons = await dumpNrun(files, false, false, ["--keep-going"]);
+      expect(cons.split("\n")[0]).to.equal("exit 1");
+      expect(cons).to.include("ZCL_CLIENT: running ltcl_test->test02, FAILED");
+      expect(cons).to.include("running ltcl_test->test03");
+      expect(cons).to.include("three");
+      expect(cons).to.include("1 failed, 3 run");
+      // the fixture of the failing test is torn down as well
+      expect(cons.split("teardown").length - 1).to.equal(3);
+    });
+
+    it("runner-args-3, keep-going with nothing failing exits zero", async () => {
+      const cons = await dumpNrun(files, false, false, ["--keep-going", "--filter", "test01"]);
+      expect(cons.split("\n")[0]).to.equal("exit 0");
+      expect(cons).to.not.include("failed");
+    });
+
+    it("runner-args-4, filter runs only the matching test methods", async () => {
+      const cons = await dumpNrun(files, false, false, ["--filter", "ltcl_test->test03"]);
+      expect(cons.split("\n")[0]).to.equal("exit 0");
+      expect(cons).to.include("running ltcl_test->test03");
+      expect(cons).to.not.include("test01");
+      expect(cons).to.not.include("test02");
+    });
+
+    it("runner-args-5, filter matches the object name, case insensitive", async () => {
+      const cons = await dumpNrun(files, false, false, ["--keep-going", "--filter", "zcl_client: LTCL_TEST"]);
+      expect(cons).to.include("1 failed, 3 run");
+    });
+
+    it("runner-args-6, filter matching nothing is an error", async () => {
+      const cons = await dumpNrun(files, false, false, ["--filter", "nothing_like_this"]);
+      expect(cons.split("\n")[0]).to.equal("exit 1");
+      expect(cons).to.include("no test method matches --filter");
+    });
+  });
+
+  it("test-85", async () => {
+// redefinition of a namespaced interface method that the superclass implements under its alias,
+// called from the superclass constructor: the superclass implementation runs
+    const intf = `INTERFACE /foo/if_hook PUBLIC.
+  METHODS hook.
+ENDINTERFACE.`;
+
+    const clas = `CLASS zcl_ns_hook DEFINITION PUBLIC.
+ENDCLASS.
+CLASS zcl_ns_hook IMPLEMENTATION.
+ENDCLASS.`;
+
+    const tests = `
+CLASS lcl_a DEFINITION.
+  PUBLIC SECTION.
+    INTERFACES /foo/if_hook.
+    ALIASES hook FOR /foo/if_hook~hook.
+    DATA mv_log TYPE string.
+    METHODS constructor.
+    METHODS log_hook.
+ENDCLASS.
+
+CLASS lcl_b DEFINITION INHERITING FROM lcl_a.
+  PUBLIC SECTION.
+    METHODS /foo/if_hook~hook REDEFINITION.
+ENDCLASS.
+
+CLASS lcl_a IMPLEMENTATION.
+  METHOD constructor.
+    log_hook( ).
+  ENDMETHOD.
+  METHOD log_hook.
+    hook( ).
+  ENDMETHOD.
+  METHOD hook.
+    mv_log = mv_log && 'A'.
+  ENDMETHOD.
+ENDCLASS.
+
+CLASS lcl_b IMPLEMENTATION.
+  METHOD /foo/if_hook~hook.
+    mv_log = mv_log && 'B'.
+  ENDMETHOD.
+ENDCLASS.
+
+CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+  PRIVATE SECTION.
+    METHODS test01 FOR TESTING.
+ENDCLASS.
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD test01.
+    DATA instance TYPE REF TO lcl_b.
+    CREATE OBJECT instance.
+    instance->log_hook( ).
+    WRITE / instance->mv_log.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const files = [
+      {filename: "#foo#if_hook.intf.abap", contents: intf},
+      {filename: "zcl_ns_hook.clas.abap", contents: clas},
+      {filename: "zcl_ns_hook.clas.testclasses.abap", contents: tests},
+    ];
+    const cons = await dumpNrun(files, false);
+    expect(cons).to.include("AB");
+    expect(cons).to.not.include("CX_SY_DYN_CALL_ILLEGAL_METHOD");
+  });
 });

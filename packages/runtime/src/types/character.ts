@@ -110,6 +110,10 @@ export class Character implements ICharacter {
     return this.extra?.ddicName;
   }
 
+  public getDescription() {
+    return this.extra?.description;
+  }
+
   public getLength() {
     return this.length;
   }

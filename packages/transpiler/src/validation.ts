@@ -42,8 +42,10 @@ const defaultAllowedObjectTypes = [
   "SHMA",
   "SIA6",
   "SICF",
+  "SMBC",
   "SMIM",
   "SPLO",
+  "SPRX",
   "SRFC",
   "SRVB",
   "SRVD",
@@ -87,6 +89,7 @@ const defaultAllowedObjectTypes = [
 export const config: IConfig = {
   "global": {
     "files": "/**/*.*",
+    "skipDependencyProcedures": false,
   },
   "syntax": {
     "version": Version.OpenABAP,
@@ -117,6 +120,7 @@ export const config: IConfig = {
     "forbidden_identifier": {
       "check": [],
     },
+    "forbidden_kernel_write": false,
   },
 };
 
@@ -133,6 +137,9 @@ export class Validation {
     this.options = options;
   }
 
+  /** Installs the transpiler configuration on the registry and runs the
+   * abaplint checks. The configuration stays installed because the transpile
+   * that follows depends on it; Transpiler.run() restores the caller's. */
   public run(reg: IRegistry): readonly Issue[] {
     if (this.options?.ignoreSyntaxCheck === true) {
       config.rules["check_syntax"] = false;
@@ -141,6 +148,15 @@ export class Validation {
     }
 
     config.rules["forbidden_identifier"]["check"] = ["^unique\\d+$"];
+
+    // WRITE '@KERNEL ...' is emitted as raw JavaScript, see statements/write.ts. In the rule an
+    // empty allow list allows everything, here it allows nothing, "^$" matches no object name
+    const allow = this.options?.kernel?.allow;
+    if (allow === undefined) {
+      config.rules["forbidden_kernel_write"] = false;
+    } else {
+      config.rules["forbidden_kernel_write"] = {allow: allow.length === 0 ? ["^$"] : allow};
+    }
 
     if (this.options?.unknownTypes === UnknownTypesEnum.runtimeError) {
       // this is not a constant, just a regex that happens to not match anything

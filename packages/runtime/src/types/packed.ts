@@ -49,8 +49,10 @@ export class Packed implements INumeric {
   private readonly length: number;
   private readonly decimals: number;
   private readonly qualifiedName: string | undefined;
+  /** short text of a DDIC table field typed with a built-in type, DD03P-DDTEXT */
+  private readonly description: string | undefined;
 
-  public constructor(input?: {length?: number, decimals?: number, qualifiedName?: string}) {
+  public constructor(input?: {length?: number, decimals?: number, qualifiedName?: string, description?: string}) {
     this.value = 0n;
 
     this.length = 666;
@@ -64,16 +66,21 @@ export class Packed implements INumeric {
     }
 
     this.qualifiedName = input?.qualifiedName;
+    this.description = input?.description;
   }
 
   public clone(): Packed {
-    const n = new Packed({length: this.length, decimals: this.decimals, qualifiedName: this.qualifiedName});
+    const n = new Packed({length: this.length, decimals: this.decimals, qualifiedName: this.qualifiedName, description: this.description});
     n.value = this.value;
     return n;
   }
 
   public getQualifiedName() {
     return this.qualifiedName;
+  }
+
+  public getDescription() {
+    return this.description;
   }
 
   /** the result of a calculation in type p: it may hold more than the 31 digits of its

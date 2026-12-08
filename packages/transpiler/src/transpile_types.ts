@@ -4,6 +4,10 @@ import {TypeFactoryRegistry} from "./type_factory_registry";
 
 const featureHexUInt8 = false;
 
+/** runtime types constructed from one input object, which takes a description option */
+const WITH_INPUT_OBJECT = new Set(["Integer", "Integer8", "String", "UTCLong", "Date", "Time", "Packed",
+  "XString", "Hex", "HexUInt8", "Float", "Numc"]);
+
 /** finds the names of the constants of an enumerated type, in the order they are declared;
  *  undefined when the type is not declared in a class or interface */
 export type EnumValueNames = (type: abaplint.BasicTypes.EnumType) => string[] | undefined;
@@ -61,7 +65,7 @@ export class TranspileTypes {
 
   private static toTypeInline(type: abaplint.AbstractType, options?: {packedDecimals?: number}, registry?: TypeFactoryRegistry,
                               enumValueNames?: EnumValueNames): string {
-    let resolved = "";
+    let resolved: string;
     let extra = "";
 
     if (type instanceof abaplint.BasicTypes.ObjectReferenceType
@@ -84,7 +88,6 @@ export class TranspileTypes {
       extra = "{qualifiedName: " + JSON.stringify(qualifiedName?.toUpperCase()) +
         ", RTTIName: " + JSON.stringify(RTTIName?.toUpperCase()) + "}";
     } else if (type instanceof abaplint.BasicTypes.TableType) {
-      resolved = "Table";
       extra = this.toType(type.getRowType(), undefined, registry, enumValueNames);
       extra += ", " + JSON.stringify(type.getOptions());
       if (type.getQualifiedName() !== undefined) {
@@ -253,12 +256,29 @@ export class TranspileTypes {
       resolved = "typeTodo" + type.constructor.name;
     }
 
+    if (WITH_INPUT_OBJECT.has(resolved)) {
+      extra = this.addDescription(type, extra);
+    }
+
     const expression = "new abap.types." + resolved + "(" + extra + ")";
     if (registry !== undefined && (type instanceof abaplint.BasicTypes.StructureType
         || (type instanceof abaplint.BasicTypes.DataReference && this.isComposite(type.getType())))) {
       return registry.register(expression);
     }
     return expression;
+  }
+
+  /** a table field typed with a built-in type has no data element to take its text from, the
+   * runtime keeps DD03P-DDTEXT on the field type, RTTI reads it as FIELDTEXT. A named type is
+   * left as is, it has a DDIC entry of its own, and its text would otherwise follow it into every
+   * declaration. Character passes all of its type data already */
+  private static addDescription(type: abaplint.AbstractType, extra: string): string {
+    const description = type.getAbstractTypeData()?.description;
+    if (description === undefined || type.getQualifiedName() !== undefined) {
+      return extra;
+    }
+    const option = "description: " + JSON.stringify(description);
+    return extra === "" ? "{" + option + "}" : extra.replace(/}$/, ", " + option + "}");
   }
 
   private static isComposite(type: abaplint.AbstractType): boolean {

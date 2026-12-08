@@ -3,7 +3,7 @@ import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 
 export function sin(input: {val: number | string | ICharacter | INumeric}) {
-  let num_in: number | undefined = undefined;
+  let num_in: number | undefined;
   if (typeof input.val === "number") {
     num_in = input.val;
   } else if (typeof input.val === "string") {

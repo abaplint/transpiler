@@ -60,13 +60,13 @@ function secondaryDuplicatesFirst(rows: any[], key: ITableKey): any[] {
   return rows;
 }
 
-/** first position in rows, sorted by keyFields, whose key is not less than the key of row */
-function lowerBound(rows: TableRowType[], row: any, keyFields: readonly string[]): number {
+/** first position in rows, sorted by compare, that is not less than row */
+function lowerBound(rows: TableRowType[], row: any, compare: (a: TableRowType, b: TableRowType) => number): number {
   let low = 0;
   let high = rows.length;
   while (low < high) {
     const middle = Math.floor((low + high) / 2);
-    if (compareRows(rows[middle], row, keyFields) < 0) {
+    if (compare(rows[middle], row) < 0) {
       low = middle + 1;
     } else {
       high = middle;
@@ -81,7 +81,8 @@ function lowerBound(rows: TableRowType[], row: any, keyFields: readonly string[]
  * anything else. A key field changed in place, by MODIFY or via a field symbol or
  * data reference, leaves the order stale: MODIFY drops it, a field symbol is not seen */
 class UniqueKeyIndexes {
-  private readonly keys: ITableKey[];
+  /** one comparison per unique secondary key */
+  private readonly compares: ((a: TableRowType, b: TableRowType) => number)[];
   private indexes: TableRowType[][] | undefined;
 
   public static create(options: ITableOptions | undefined): UniqueKeyIndexes | undefined {
@@ -90,18 +91,18 @@ class UniqueKeyIndexes {
   }
 
   private constructor(keys: ITableKey[]) {
-    this.keys = keys;
+    this.compares = keys.map(key => (a: TableRowType, b: TableRowType) => compareRows(a, b, key.keyFields));
   }
 
   public hasDuplicate(rows: () => TableRowType[], row: any): boolean {
     if (this.indexes === undefined) {
-      this.indexes = this.keys.map(key => [...rows()].sort((a, b) => compareRows(a, b, key.keyFields)));
+      this.indexes = this.compares.map(compare => [...rows()].sort(compare));
     }
     const indexes = this.indexes;
-    return this.keys.some((key, i) => {
+    return this.compares.some((compare, i) => {
       const index = indexes[i];
-      const position = lowerBound(index, row, key.keyFields);
-      return position < index.length && compareRows(index[position], row, key.keyFields) === 0;
+      const position = lowerBound(index, row, compare);
+      return position < index.length && compare(index[position], row) === 0;
     });
   }
 
@@ -109,9 +110,9 @@ class UniqueKeyIndexes {
     if (this.indexes === undefined) {
       return;
     }
-    for (let i = 0; i < this.keys.length; i++) {
+    for (let i = 0; i < this.compares.length; i++) {
       const index = this.indexes[i];
-      index.splice(lowerBound(index, row, this.keys[i].keyFields), 0, row);
+      index.splice(lowerBound(index, row, this.compares[i]), 0, row);
     }
   }
 
@@ -119,11 +120,11 @@ class UniqueKeyIndexes {
     if (this.indexes === undefined) {
       return;
     }
-    for (let i = 0; i < this.keys.length; i++) {
+    for (let i = 0; i < this.compares.length; i++) {
       const index = this.indexes[i];
-      const keyFields = this.keys[i].keyFields;
-      let position = lowerBound(index, row, keyFields);
-      while (position < index.length && index[position] !== row && compareRows(index[position], row, keyFields) === 0) {
+      const compare = this.compares[i];
+      let position = lowerBound(index, row, compare);
+      while (position < index.length && index[position] !== row && compare(index[position], row) === 0) {
         position++;
       }
       if (index[position] !== row) {
@@ -216,6 +217,55 @@ export function secondaryKeyName(name: string | undefined): string | undefined {
   return trimmed === undefined || trimmed === "" || trimmed.toLowerCase() === "primary_key" ? undefined : trimmed;
 }
 
+function findSecondaryKey(options: ITableOptions | undefined, name: string): ITableKey | undefined {
+  return options?.secondary?.find(s => s.name.toUpperCase() === name.trimEnd().toUpperCase());
+}
+
+/** the rows sorted by the secondary key name, built on the first use and cached until the rows change;
+ *  rows() gives a copy of the rows that can be sorted */
+function secondaryIndex(cache: {[name: string]: TableRowType[]}, options: ITableOptions, name: string,
+                        rows: () => TableRowType[]): TableRowType[] {
+  const upper = name.trimEnd().toUpperCase();
+  if (cache[upper]) {
+    return cache[upper];
+  }
+
+  const secondary = findSecondaryKey(options, name);
+  if (secondary === undefined) {
+    throw `Table, secondary key "${name}" not found`;
+  }
+  const copy = secondaryDuplicatesFirst(rows(), secondary);
+  sort(copy as any, {by: secondary.keyFields.map(k => {return {component: k.toLowerCase()};})});
+
+  cache[upper] = copy;
+  return copy;
+}
+
+/** a copy of item as a row of the table, converted to the row type if needed */
+function cloneRow(rowType: TableRowType, isStructured: boolean, item: TableRowType): TableRowType {
+  if (typeof item === "number") {
+    // a raw number is what the numeric built-ins return (sin, cos, sqrt,
+    // abs, floor, ...): a whole one is an integer, anything else is a
+    // float, and wrapping every one as an Integer first rounded a sine
+    // table to zeros before the row ever saw the value
+    const tmp = rowType.clone();
+    tmp.set(Number.isInteger(item) ? new Integer().set(item) : new Float().set(item));
+    return tmp;
+  } else if (typeof item === "string") {
+    const tmp = rowType.clone();
+    tmp.set(new String().set(item));
+    return tmp;
+  // @ts-ignore
+  } else if (isStructured === true && item.getQualifiedName && rowType.getQualifiedName && item.getQualifiedName() !== "" && item.getQualifiedName() === rowType.getQualifiedName()) {
+    // types match, so no need to do conversions, just clone the item
+    return item.clone();
+  } else {
+    const tmp = rowType.clone();
+    tmp.set(item);
+    return tmp;
+  }
+}
+
 export class HashedTable implements ITable {
   private value: {[hash: string]: TableRowType};
   private readonly header: TableRowType | undefined;
@@ -256,7 +306,7 @@ export class HashedTable implements ITable {
   }
 
   public getKeyByName(name: string) {
-    return this.getOptions()?.secondary?.find(s => s.name.toUpperCase() === name.trimEnd().toUpperCase());
+    return findSecondaryKey(this.options, name);
   }
 
   /** true when a row has the key of row, for one of the unique secondary keys */
@@ -264,26 +314,14 @@ export class HashedTable implements ITable {
     return this.uniqueKeyIndexes?.hasDuplicate(() => this.array(), row) === true;
   }
 
-  /** the rows were changed in place, their unique secondary key order is not known */
+  /** the rows were changed in place, eg. by MODIFY: the order of their secondary keys is not known */
   public rowsModified() {
-    this.uniqueKeyIndexes?.invalidate();
+    this.rowsReset();
   }
 
   public getSecondaryIndex(name: string) {
-    if (this.secondaryIndexes[name.trimEnd().toUpperCase()]) {
-      return this.secondaryIndexes[name.trimEnd().toUpperCase()];
-    }
-
-    const secondary = this.getKeyByName(name);
-    if (secondary === undefined) {
-      throw `Table, secondary key "${name}" not found`;
-    }
-    // note, array() already is a copy, so it can be used,
-    const copy = secondaryDuplicatesFirst(this.array(), secondary);
-    sort(copy as any, {by: secondary.keyFields.map(k => {return {component: k.toLowerCase()};})});
-
-    this.secondaryIndexes[name.trimEnd().toUpperCase()] = copy;
-    return copy;
+    // array() already is a copy
+    return secondaryIndex(this.secondaryIndexes, this.options, name, () => this.array());
   }
 
   public buildHashFromData(data: TableRowType): string {
@@ -323,13 +361,25 @@ export class HashedTable implements ITable {
     throw new Error("HashedTable, deleteIndex");
   }
 
-  public deleteFrom(row: TableRowType) {
+  /** the row the one LOOP over this table stands on, for the short form DELETE itab */
+  public getCurrentLoopRow(): TableRowType {
+    if (this.loops.size !== 1) {
+      throw new Error("More than one LOOP");
+    }
+    const loop = Array.from(this.loops)[0];
+    return loop.array[loop.index];
+  }
+
+  /** returns true if a row with the key of the given row was found and deleted */
+  public deleteFrom(row: TableRowType): boolean {
     const hash = this.buildHashFromData(row);
     const existing = this.value[hash];
-    if (existing !== undefined) {
-      this.uniqueKeyIndexes?.remove(existing);
+    if (existing === undefined) {
+      return false;
     }
+    this.rowRemoved(existing);
     delete this.value[hash];
+    return true;
   }
 
   public buildHashFromSimple(data: {[key: string]: any}): string {
@@ -395,14 +445,13 @@ export class HashedTable implements ITable {
     if (this.value[hash] !== undefined) {
       return {value: undefined, subrc: 4};
     } else {
-      const val = this.cloneRow(data);
+      const val = cloneRow(this.rowType, this.isStructured, data);
 
       for (const loopController of this.loops.values()) {
         loopController.array.push(val);
       }
 
-      this.secondaryIndexes = {};
-      this.uniqueKeyIndexes?.add(val);
+      this.rowAdded(val);
       this.value[hash] = val;
       return {value: val, subrc: 0};
     }
@@ -458,8 +507,7 @@ export class HashedTable implements ITable {
 
   public clear(): void {
     this.value = {};
-    this.secondaryIndexes = {};
-    this.uniqueKeyIndexes?.invalidate();
+    this.rowsReset();
   }
 
   public set(tab: HashedTable | TableRowType): ITable {
@@ -494,30 +542,21 @@ export class HashedTable implements ITable {
 
   ///////////////////////////
 
-  private cloneRow(item: TableRowType) {
-    // make sure to do conversion if needed
-    if (typeof item === "number") {
-      // a raw number is what the numeric built-ins return (sin, cos, sqrt,
-      // abs, floor, ...): a whole one is an integer, anything else is a
-      // float, and wrapping every one as an Integer first rounded a sine
-      // table to zeros before the row ever saw the value
-      const tmp = this.getRowType().clone();
-      tmp.set(Number.isInteger(item) ? new Integer().set(item) : new Float().set(item));
-      return tmp;
-    } else if (typeof item === "string") {
-      const tmp = this.getRowType().clone();
-      tmp.set(new String().set(item));
-      return tmp;
-    // @ts-ignore
-    } else if (this.isStructured === true && item.getQualifiedName && this.rowType.getQualifiedName && item.getQualifiedName() !== "" && item.getQualifiedName() === this.rowType.getQualifiedName()) {
-    // types match, so no need to do conversions, just clone the item
-      const val = item.clone();
-      return val;
-    } else {
-      const tmp = this.getRowType().clone();
-      tmp.set(item);
-      return tmp;
-    }
+  // the secondary indexes are built again on the next use, the unique key indexes are kept up to date
+
+  private rowAdded(row: TableRowType) {
+    this.secondaryIndexes = {};
+    this.uniqueKeyIndexes?.add(row);
+  }
+
+  private rowRemoved(row: TableRowType) {
+    this.secondaryIndexes = {};
+    this.uniqueKeyIndexes?.remove(row);
+  }
+
+  private rowsReset() {
+    this.secondaryIndexes = {};
+    this.uniqueKeyIndexes?.invalidate();
   }
 }
 
@@ -562,7 +601,7 @@ export class Table implements ITable {
   }
 
   public getKeyByName(name: string) {
-    return this.getOptions()?.secondary?.find(s => s.name.toUpperCase() === name.trimEnd().toUpperCase());
+    return findSecondaryKey(this.options, name);
   }
 
   /** true when a row has the key of row, for one of the unique secondary keys */
@@ -570,25 +609,13 @@ export class Table implements ITable {
     return this.uniqueKeyIndexes?.hasDuplicate(() => this.value, row) === true;
   }
 
-  /** the rows were changed in place, their unique secondary key order is not known */
+  /** the rows were changed in place, eg. by MODIFY: the order of their secondary keys is not known */
   public rowsModified() {
-    this.uniqueKeyIndexes?.invalidate();
+    this.rowsReset();
   }
 
   public getSecondaryIndex(name: string) {
-    if (this.secondaryIndexes[name.trimEnd().toUpperCase()]) {
-      return this.secondaryIndexes[name.trimEnd().toUpperCase()];
-    }
-
-    const secondary = this.getKeyByName(name);
-    if (secondary === undefined) {
-      throw `Table, secondary key "${name}" not found`;
-    }
-    const copy = secondaryDuplicatesFirst([...this.value], secondary);
-    sort(copy as any, {by: secondary.keyFields.map(k => {return {component: k.toLowerCase()};}), skipSortedCheck: true});
-
-    this.secondaryIndexes[name.trimEnd().toUpperCase()] = copy;
-    return copy;
+    return secondaryIndex(this.secondaryIndexes, this.options, name, () => [...this.value]);
   }
 
   public getQualifiedName() {
@@ -633,12 +660,10 @@ export class Table implements ITable {
 
   public clear(): void {
     this.value = [];
-    this.secondaryIndexes = {};
-    this.uniqueKeyIndexes?.invalidate();
+    this.rowsReset();
   }
 
   public set(tab: Table | HashedTable | TableRowType) {
-    this.secondaryIndexes = {};
     if (this.options?.withHeader === true) {
       this.header?.set(tab);
     } else {
@@ -678,8 +703,6 @@ export class Table implements ITable {
   }
 
   public insertIndex(item: TableRowType, index: number, noClone = false) {
-    this.secondaryIndexes = {};
-
     if (item instanceof FieldSymbol) {
       const p = item.getPointer();
       if (p === undefined) {
@@ -689,12 +712,7 @@ export class Table implements ITable {
       return p;
     }
 
-    let val: TableRowType;
-    if (noClone === false) {
-      val = this.cloneRow(item);
-    } else {
-      val = item;
-    }
+    const val = noClone === false ? cloneRow(this.rowType, this.isStructured, item) : item;
 
     if (index === 0) {
       this.value.unshift(val);
@@ -703,7 +721,7 @@ export class Table implements ITable {
     } else {
       this.value.splice(index, 0, val);
     }
-    this.uniqueKeyIndexes?.add(val);
+    this.rowAdded(val);
 
     for (const loopController of this.loops.values()) {
       if (index <= loopController.index) {
@@ -726,7 +744,7 @@ export class Table implements ITable {
       return this.insertSorted(pointer, compare, unique, noClone);
     }
 
-    const val = noClone === true ? item : this.cloneRow(item);
+    const val = noClone === true ? item : cloneRow(this.rowType, this.isStructured, item);
     const lastIndex = this.value.length - 1;
 
     if (lastIndex < 0) {
@@ -740,17 +758,8 @@ export class Table implements ITable {
       return {value: undefined, subrc: 4};
     }
 
-    let low = 0;
-    let high = this.value.length;
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2);
-      // a duplicate of a non-unique key goes in front of the rows it duplicates
-      if (compare(this.value[middle], val) < 0) {
-        low = middle + 1;
-      } else {
-        high = middle;
-      }
-    }
+    // a duplicate of a non-unique key goes in front of the rows it duplicates
+    const low = lowerBound(this.value, val, compare);
 
     if (unique === true && low < this.value.length && compare(this.value[low], val) === 0) {
       return {value: undefined, subrc: 4};
@@ -761,12 +770,11 @@ export class Table implements ITable {
 
   /** index = javascript indexed */
   public deleteIndex(index: number) {
-    this.secondaryIndexes = {};
     if (index > this.value.length) {
       return;
     }
     if (this.value[index] !== undefined) {
-      this.uniqueKeyIndexes?.remove(this.value[index]);
+      this.rowRemoved(this.value[index]);
     }
     if (index === this.value.length - 1) {
       this.value.pop(); // pop'ing is faster than splice
@@ -787,7 +795,6 @@ export class Table implements ITable {
       throw new Error("APPEND, item is undefined");
     }
 
-    this.secondaryIndexes = {};
     if (item instanceof FieldSymbol) {
       const p = item.getPointer();
       if (p === undefined) {
@@ -795,18 +802,19 @@ export class Table implements ITable {
       }
       this.append(p);
       return p;
-    } else if (item instanceof DataReference) {
+    }
+
+    let val: TableRowType;
+    if (item instanceof DataReference) {
       const ref = new DataReference(item.getType());
       ref.assign(item.getPointer());
-      this.value.push(ref);
-      this.uniqueKeyIndexes?.add(ref);
-      return ref;
+      val = ref;
     } else {
-      const val = this.cloneRow(item);
-      this.value.push(val);
-      this.uniqueKeyIndexes?.add(val);
-      return val;
+      val = cloneRow(this.rowType, this.isStructured, item);
     }
+    this.value.push(val);
+    this.rowAdded(val);
+    return val;
   }
 
   /* appends and returns this - how VALUE #( ) builds a table, row by row.
@@ -830,7 +838,6 @@ export class Table implements ITable {
   }
 
   public appendInitial() {
-    this.secondaryIndexes = {};
     // note that this will clone the object
     this.append(this.rowType);
     abap.builtin.sy.get().tabix.set(this.value.length);
@@ -843,30 +850,21 @@ export class Table implements ITable {
 
 ///////////////////////////
 
-  private cloneRow(item: TableRowType) {
-    // make sure to do conversion if needed
-    if (typeof item === "number") {
-      // a raw number is what the numeric built-ins return (sin, cos, sqrt,
-      // abs, floor, ...): a whole one is an integer, anything else is a
-      // float, and wrapping every one as an Integer first rounded a sine
-      // table to zeros before the row ever saw the value
-      const tmp = this.getRowType().clone();
-      tmp.set(Number.isInteger(item) ? new Integer().set(item) : new Float().set(item));
-      return tmp;
-    } else if (typeof item === "string") {
-      const tmp = this.getRowType().clone();
-      tmp.set(new String().set(item));
-      return tmp;
-    // @ts-ignore
-    } else if (this.isStructured === true && item.getQualifiedName && this.rowType.getQualifiedName && item.getQualifiedName() !== "" && item.getQualifiedName() === this.rowType.getQualifiedName()) {
-    // types match, so no need to do conversions, just clone the item
-      const val = item.clone();
-      return val;
-    } else {
-      const tmp = this.getRowType().clone();
-      tmp.set(item);
-      return tmp;
-    }
+  // the secondary indexes are built again on the next use, the unique key indexes are kept up to date
+
+  private rowAdded(row: TableRowType) {
+    this.secondaryIndexes = {};
+    this.uniqueKeyIndexes?.add(row);
+  }
+
+  private rowRemoved(row: TableRowType) {
+    this.secondaryIndexes = {};
+    this.uniqueKeyIndexes?.remove(row);
+  }
+
+  private rowsReset() {
+    this.secondaryIndexes = {};
+    this.uniqueKeyIndexes?.invalidate();
   }
 
 }

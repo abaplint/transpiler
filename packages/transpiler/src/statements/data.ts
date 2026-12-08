@@ -53,9 +53,9 @@ export class DataTranspiler implements IStatementTranspiler {
 
     this.variableName = Traversal.prefixVariable(Traversal.escapeNamespace(found.getName().toLowerCase()));
 
-    let value = "";
+    let value: string;
     if (found.getValue() !== undefined && node.concatTokens().includes(" & ")) {
-      value = "\n" + traversal.setValues(found, Traversal.escapeNamespace(found.getName())!);
+      value = "\n" + traversal.setValues(found, this.variableName);
     } else {
       value = DataTranspiler.buildValue(node, this.variableName, traversal);
     }
@@ -120,7 +120,7 @@ export class DataTranspiler implements IStatementTranspiler {
       const int = val.findFirstExpression(abaplint.Expressions.Integer);
       const str = val.findFirstExpression(abaplint.Expressions.ConstantString);
       if (int) {
-        value = "\n" + name + ".set(" + ConstantTranspiler.normalizeInteger(int.concatTokens()) + ");";
+        value = "\n" + name + ".set(" + ConstantTranspiler.integerValue(int.concatTokens()) + ");";
       } else if (str) {
         const escaped = ConstantTranspiler.escape(ConstantTranspiler.trimTextFieldLiteral(str.concatTokens()));
         value = "\n" + name + ".set(" + escaped + ");";

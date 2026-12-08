@@ -21,10 +21,13 @@ export class HexUInt8 implements ICharacter {
   private value: Uint8Array;
   private readonly length: number;
   private readonly qualifiedName: string | undefined;
+  /** short text of a DDIC table field typed with a built-in type, DD03P-DDTEXT */
+  private readonly description: string | undefined;
 
-  public constructor(input?: {length?: number, qualifiedName?: string}) {
+  public constructor(input?: {length?: number, qualifiedName?: string, description?: string}) {
     this.length = input?.length ? input?.length : 1;
     this.qualifiedName = input?.qualifiedName;
+    this.description = input?.description;
     this.value = new Uint8Array(this.length);
   }
 
@@ -32,8 +35,12 @@ export class HexUInt8 implements ICharacter {
     return this.qualifiedName;
   }
 
+  public getDescription() {
+    return this.description;
+  }
+
   public clone(): HexUInt8 {
-    const n = new HexUInt8({length: this.length, qualifiedName: this.qualifiedName});
+    const n = new HexUInt8({length: this.length, qualifiedName: this.qualifiedName, description: this.description});
     n.value = this.value.slice(0);
     return n;
   }
@@ -49,7 +56,7 @@ export class HexUInt8 implements ICharacter {
   }
 
   public set(value: ICharacter | INumeric | string | number | Integer | Integer8 | Float | Hex | XString): HexUInt8 {
-    let hexString = "";
+    let hexString: string;
     if (typeof value === "string") {
       hexString = value;
       if (hexString.length < this.length * 2) {

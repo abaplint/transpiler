@@ -94,6 +94,18 @@ const t000 = `<?xml version="1.0" encoding="utf-8"?>
  </asx:abap>
 </abapGit>`;
 
+const sicfXML = `<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_SICF" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <URL>/zfoo/</URL>
+   <ICFSERVICE>
+    <ICF_NAME>ZFOO</ICF_NAME>
+   </ICFSERVICE>
+  </asx:values>
+ </asx:abap>
+</abapGit>`;
+
 // WWWPARAMS, built from its field list rather than pasted, because only the
 // four key and data fields matter here
 const wwwparams = (() => {
@@ -492,6 +504,37 @@ ENDINTERFACE.`;
     expect(result.databaseSetup.insert.some(i => i.includes(`INSERT INTO "tadir"`))).to.equal(false);
   });
 
+  it("SICF, no rows without the ICF tables", async () => {
+    const result = await runResult([
+      {filename: "zfoo.sicf.xml", contents: sicfXML},
+      {filename: "zfoo.prog.abap", contents: "WRITE '1'."},
+    ]);
+
+    expect(result.databaseSetup.insert.some(i => i.includes(`"icf`))).to.equal(false);
+  });
+
+  it("SICF, skip populate", async () => {
+    const result = await runResult([
+      {filename: "icfservice.tabl.xml", contents: t000},
+      {filename: "zfoo.sicf.xml", contents: sicfXML},
+      {filename: "zfoo.prog.abap", contents: "WRITE '1'."},
+    ], {populateTables: {sicf: false}});
+
+    expect(result.databaseSetup.insert.some(i => i.includes(`"icfservice"`))).to.equal(false);
+  });
+
+  it("SICF, populated when ICFSERVICE exists", async () => {
+    const result = await runResult([
+      {filename: "icfservice.tabl.xml", contents: t000},
+      {filename: "zfoo.sicf.xml", contents: sicfXML},
+      {filename: "zfoo.prog.abap", contents: "WRITE '1'."},
+    ]);
+
+    expect(result.databaseSetup.insert).to.include(
+      `INSERT INTO "icfservice" ("icf_name", "icfparguid", "icfnodguid", "orig_name", "icfaltnme") VALUES (` +
+      `'ZFOO', '0000000000000000000000001', '0000000000000000000000002', 'zfoo', '');`);
+  });
+
   it("does not retain empty database population statements", async () => {
     const result = await runResult([
       {filename: "zfoo.prog.abap", contents: "WRITE '1'."},
@@ -615,6 +658,10 @@ ENDINTERFACE.`;
   "decimals": undefined,
   "fixedValues": [{"description":"fixed","low":"F","language":"E"},{"description":"numbers","low":"1","high":"9","language":"E"}],
   "description": "sdfsd",
+  "texts": {"short":"sdfsd","medium":"sdfsd","long":"sdfsd","heading":"sdfsd"},
+  "textLengths": {"short":10,"medium":20,"long":40,"heading":55},
+  "domainDescription": "test",
+  "conversionExit": undefined,
 };`;
 
     expect(output.length).to.equal(1);

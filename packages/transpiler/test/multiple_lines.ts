@@ -84,7 +84,7 @@ ENDCLASS.`;
     expect(await runSingle(abap, {ignoreSyntaxCheck: true})).to.include(`throw new Error("Native SQL, not supported, transpiler");`);
   });
 
-  it("SELECT SINGLE FOR UPDATE, transpiled as SELECT SINGLE, one warning with file and line", async () => {
+  it("SELECT SINGLE FOR UPDATE, the SELECT SINGLE with the forUpdate flag, no warning", async () => {
     const plain = `
     WRITE 'hello'.
     SELECT SINGLE * FROM t100 INTO ls_result WHERE arbgb = 'ZAG_UNIT_TEST'.`;
@@ -96,18 +96,19 @@ ENDCLASS.`;
     let js: string | undefined;
     let expected: string | undefined;
     try {
-      js = await runSingle(abap, {ignoreSyntaxCheck: true});
       const count = warnings.length;
-      expected = await runSingle(plain, {ignoreSyntaxCheck: true});
+      js = await runSingle(abap, {ignoreSyntaxCheck: true});
       expect(warnings.length).to.equal(count);
+      expected = await runSingle(plain, {ignoreSyntaxCheck: true});
     } finally {
       console.warn = original;
     }
 
-    expect(js).to.include(`await abap.statements.select(`);
+    // the SQL is the one of the statement without the addition, the flag is the only difference
+    expect(expected).to.include(`UP TO 1 ROWS"});`);
+    expect(expected).to.not.include("forUpdate");
     expect(js).to.not.include("FOR UPDATE");
-    expect(js).to.equal(expected);
-    expect(warnings).to.deep.equal(["zfoobar.prog.abap:3: warning, SELECT SINGLE FOR UPDATE, the row lock is not taken, transpiled as SELECT SINGLE"]);
+    expect(js).to.equal(expected?.replace(`UP TO 1 ROWS"});`, `UP TO 1 ROWS", forUpdate: true});`));
   });
 
   it("WITH, runtime error", async () => {
@@ -190,6 +191,7 @@ abap.Classes['PROG-ZFOOBAR-LIF_FOOBAR'] = lif_foobar;`;
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
       "moo": this.moo.bind(this),
     };
@@ -231,6 +233,7 @@ abap.Classes['PROG-ZFOOBAR-LCL_FOOBAR'] = lcl_foobar;`;
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
       "moo": this.moo.bind(this),
     };
@@ -292,6 +295,7 @@ CREATE OBJECT foo.`;
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
     };
   }
@@ -356,6 +360,7 @@ DATA moo TYPE foo.`;
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
       "run": this.run.bind(this),
     };
@@ -400,13 +405,20 @@ abap.Classes['PROG-ZFOOBAR-ZCL_WORDS'] = zcl_words;`;
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
     };
     this.bar = new abap.types.Integer({qualifiedName: "I"});
   }
   async constructor_(INPUT) {
-    this.bar.set(abap.IntegerFactory.get(2));
-    abap.statements.write(this.bar);
+    const CONSTRUCTING_PREVIOUS = this.CONSTRUCTING;
+    this.CONSTRUCTING = abap.Classes['PROG-ZFOOBAR-ZCL_WORDS'];
+    try {
+      this.bar.set(abap.IntegerFactory.get(2));
+      abap.statements.write(this.bar);
+    } finally {
+      this.CONSTRUCTING = CONSTRUCTING_PREVIOUS;
+    }
     return this;
   }
 }
@@ -441,6 +453,7 @@ ENDCLASS.`;
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
     };
     this.bar = new abap.types.Integer({qualifiedName: "I"});
@@ -538,6 +551,7 @@ ENDCLASS.`;
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
     };
     this.c_maxdcodes = zcl_ret.c_maxdcodes;
@@ -574,6 +588,7 @@ ENDCLASS.`;
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
     };
     this.foo = lcl_bar.foo;
@@ -619,6 +634,7 @@ lcl_bar.foo = new abap.types.Integer({qualifiedName: "I"});`;
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
     };
     this.foo = lcl_bar.foo;
@@ -675,6 +691,7 @@ ENDINTERFACE.`;
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
     };
     this.first = lcl_bar.first;
@@ -774,6 +791,15 @@ try {
       unknownTypes: UnknownTypesEnum.runtimeError})).to.equals(expected);
   });
 
+  it("TEST-INJECTION, runtime error", async () => {
+    const abap = `
+    TEST-INJECTION read_value.
+      lv_value = 3.
+    END-TEST-INJECTION.`;
+
+    expect(await runSingle(abap, {ignoreSyntaxCheck: true})).to.include(`throw new Error("TEST-INJECTION, not supported, transpiler");`);
+  });
+
   it("NEW unknown class, runtime error", async () => {
     const abap = `
 FORM foo.
@@ -782,7 +808,7 @@ ENDFORM.`;
 
     const expected = `async function foo(INPUT) {
   let sdf = (() => { throw new Error("Void type: ZCL_UNKNOWN") })();
-  sdf.set(function() { throw new Error("Void type: ZCL_UNKNOWN") })();
+  sdf.set((function() { throw new Error("Void type: ZCL_UNKNOWN") })());
 }
 abap.Forms['PROG-ZFOOBAR-FOO'] = foo;`;
     expect(await runSingle(abap, {
@@ -835,6 +861,7 @@ ENDCLASS.`;
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
     };
     this.area_name = lcl_constant_test.area_name;
@@ -885,6 +912,7 @@ class lcl {
     this.me = new abap.types.ABAPObject();
     this.me.set(this);
     this.INTERNAL_ID = abap.internalIdCounter++;
+    this.CONSTRUCTING = undefined;
     this.FRIENDS_ACCESS_INSTANCE = {
     };
   }

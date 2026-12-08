@@ -3,6 +3,7 @@ import {IStatementTranspiler} from "./_statement_transpiler";
 import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
 import {MethodSourceTranspiler, SourceTranspiler} from "../expressions";
+import {UnknownTypesEnum} from "../types";
 
 export class SetHandlerTranspiler implements IStatementTranspiler {
 
@@ -13,8 +14,7 @@ export class SetHandlerTranspiler implements IStatementTranspiler {
     let forClass = "";
 
     for (const m of node.findDirectExpressions(abaplint.Expressions.MethodSource)) {
-      // the handler method is registered as a reference, it is dispatched dynamically when the event is raised,
-      // so no static binding even if the SET HANDLER is inside a constructor
+      // the handler method is registered as a reference, not called
       const msource = new MethodSourceTranspiler("", true, false).transpile(m, traversal).getCode().replace("await ", "");
       const lastDot = msource.lastIndexOf(".");
       const receiver = lastDot === -1 ? "this" : msource.substring(0, lastDot);
@@ -24,17 +24,23 @@ export class SetHandlerTranspiler implements IStatementTranspiler {
         const nameToken = m.getLastToken();
         const scope = traversal.findCurrentScopeByToken(nameToken);
         const method = traversal.findMethodReference(nameToken, scope);
-        if (method?.def.isEventHandler() !== true) {
+        if (method === undefined && traversal.options?.unknownTypes === UnknownTypesEnum.runtimeError) {
+          // eg. a method of a void class
+          return new Chunk().append(`throw new Error("SET HANDLER, ${nameToken.getStr()} not found");`, node, traversal);
+        } else if (method?.def.isEventHandler() !== true) {
           throw new Error(`SetHandlerTranspiler: Method "${nameToken.getStr()}" is not an event handler`);
         }
 
         eventName = method.def.getEventName();
         eventClass = this.findEventClass(method.def, traversal, scope);
+        if (eventClass === undefined) {
+          return new Chunk().append(`throw new Error("Void type: ${method.def.getEventClass()?.toUpperCase()}");`, node, traversal);
+        }
         forClass = this.findForClass(method.def, eventClass, traversal, scope);
       }
     }
 
-    let f: string | undefined = undefined;
+    let f: string | undefined;
     const forExpression = node.findExpressionAfterToken("FOR");
     if (forExpression?.get() instanceof abaplint.Expressions.Source) {
       f = new SourceTranspiler().transpile(forExpression, traversal).getCode();
@@ -71,7 +77,7 @@ export class SetHandlerTranspiler implements IStatementTranspiler {
 
   private findEventClass(mdef: abaplint.Types.MethodDefinition,
                          traversal: Traversal,
-                         scope: abaplint.ISpaghettiScopeNode | undefined): string {
+                         scope: abaplint.ISpaghettiScopeNode | undefined): string | undefined {
 
     let def: abaplint.IClassDefinition | abaplint.IInterfaceDefinition | undefined
       = traversal.findClassDefinition(mdef.getEventClass(), scope);
@@ -87,7 +93,10 @@ export class SetHandlerTranspiler implements IStatementTranspiler {
       def = traversal.findClassDefinition(def.getSuperClass(), scope);
     }
 
-    if (def === undefined) {
+    if (def === undefined && traversal.options?.unknownTypes === UnknownTypesEnum.runtimeError) {
+      // eg. FOR EVENT of a void class
+      return undefined;
+    } else if (def === undefined) {
       throw new Error(`SetHandlerTranspiler: findEventClass, class or interface "${mdef.getEventClass()}" not found`);
     }
     return traversal.buildInternalName(def.getName(), def);

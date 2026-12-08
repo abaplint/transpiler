@@ -123,7 +123,7 @@ export class LoopTranspiler implements IStatementTranspiler {
     const afterWhere = node.findExpressionAfterToken("WHERE");
     if (afterWhere && afterWhere.get() instanceof abaplint.Expressions.Dynamic) {
       const condition = afterWhere.findFirstExpression(abaplint.Expressions.FieldChain);
-      let code = "";
+      let code: string;
       if (condition) {
         code = new FieldChainTranspiler(true).transpile(condition, traversal).getCode();
       } else {

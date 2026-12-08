@@ -14,6 +14,19 @@ export type TestMethodList = {
   note?: string,
 }[];
 
+/** the end of a generated runner script: it leaves through the event loop instead of calling process.exit(),
+ * which can deadlock on Node 24 and 26 while joining the V8 platform workers (nodejs/node#64274, fixed on main
+ * by nodejs/node#66171 but not released). A handle that stays open, eg. a database connection, would keep the
+ * process alive, so after a grace period it still exits hard; the unref'ed timer does not keep it alive itself */
+const RUNNER_EXIT = `run().then(() => {
+  process.exitCode = 0;
+}).catch((err) => {
+  console.log(err);
+  process.exitCode = 1;
+}).finally(() => {
+  setTimeout(() => process.exit(), 2000).unref();
+});`;
+
 export class UnitTest {
 
   public constructor(private readonly layout = new OutputLayout()) {
@@ -40,7 +53,7 @@ async function run() {
         continue;
       }
 
-      let files: readonly abaplint.ABAPFile[] = [];
+      let files: readonly abaplint.ABAPFile[];
       if (obj instanceof abaplint.Objects.Class) {
         const hasTestFile = obj.getFiles().some(f => { return f.getFilename().includes(".testclasses."); });
         if (hasTestFile === true) {
@@ -60,18 +73,15 @@ async function run() {
 
       for (const file of files) {
         for (const def of file.getInfo().listClassDefinitions()) {
-          if (def.isForTesting === false || def.isGlobal === true  || def.methods.length === 0) {
+          if (def.isForTesting === false || def.isGlobal === true || def.isAbstract === true) {
           // todo, fix, there might be global test methods
             continue;
           }
 
-          for (const m of def.methods) {
-            if (m.isForTesting === false) {
-              continue;
-            }
+          for (const m of this.findTestMethods(def, files, reg)) {
             ret += `  ls_input.get().class_name.set("${obj.getName()}");
   ls_input.get().testclass_name.set("${def.name.toUpperCase()}");
-  ls_input.get().method_name.set("${m.name.toUpperCase()}");
+  ls_input.get().method_name.set("${m.toUpperCase()}");
   abap.statements.append({source: ls_input, target: lt_input});\n`;
           }
         }
@@ -84,14 +94,62 @@ async function run() {
   fs.writeFileSync(__dirname + path.sep + "output.json", ls_result.get().json.get());
 }
 
-run().then(() => {
-  process.exit(0);
-}).catch((err) => {
-  console.log(err);
-  process.exit(1);
-});`;
+${RUNNER_EXIT}`;
 
     return ret;
+  }
+
+  /** the FOR TESTING methods of the class, with those inherited from its superclasses:
+   * a concrete test class may get all its tests from a local ABSTRACT base, the way a
+   * suite runs the same tests against several implementations. A redefinition, or a
+   * method of the same name, replaces the ancestor's entry */
+  private findTestMethods(def: abaplint.Info.InfoClassDefinition, files: readonly abaplint.ABAPFile[], reg: abaplint.IRegistry): string[] {
+    const chain: abaplint.Info.InfoClassDefinition[] = [];
+    const seen = new Set<string>();
+    let current: abaplint.Info.InfoClassDefinition | undefined = def;
+    while (current !== undefined && seen.has(current.name.toUpperCase()) === false) {
+      seen.add(current.name.toUpperCase());
+      chain.push(current);
+      current = this.findClassDefinition(current.superClassName, files, reg);
+    }
+
+    // the root ancestor's methods first, so a redefinition keeps its place in the order
+    const methods = new Map<string, string>();
+    for (const c of chain.reverse()) {
+      for (const m of c.methods) {
+        if (m.isForTesting === false) {
+          continue;
+        }
+        methods.set(m.name.toUpperCase(), m.name);
+      }
+    }
+    return [...methods.values()];
+  }
+
+  /** a local class of the same object, in any of its files (for a program also its includes), or else a global class */
+  private findClassDefinition(name: string | undefined, files: readonly abaplint.ABAPFile[], reg: abaplint.IRegistry): abaplint.Info.InfoClassDefinition | undefined {
+    if (name === undefined) {
+      return undefined;
+    }
+    const upper = name.toUpperCase();
+    for (const file of files) {
+      for (const def of file.getInfo().listClassDefinitions()) {
+        if (def.name.toUpperCase() === upper) {
+          return def;
+        }
+      }
+    }
+    const global = reg.getObject("CLAS", upper);
+    if (global instanceof abaplint.Objects.Class) {
+      for (const file of global.getABAPFiles()) {
+        for (const def of file.getInfo().listClassDefinitions()) {
+          if (def.name.toUpperCase() === upper) {
+            return def;
+          }
+        }
+      }
+    }
+    return undefined;
   }
 
   private getSortedTests(reg: abaplint.IRegistry) {
@@ -109,8 +167,8 @@ run().then(() => {
         continue;
       }
 
-      let files: readonly abaplint.ABAPFile[] = [];
-      let filename = "";
+      let files: readonly abaplint.ABAPFile[];
+      let filename: string;
       if (obj instanceof abaplint.Objects.Class) {
         const hasTestFile = obj.getFiles().some(f => { return f.getFilename().includes(".testclasses."); });
         if (hasTestFile === false) {
@@ -130,19 +188,12 @@ run().then(() => {
         for (const def of file.getInfo().listClassDefinitions()) {
           if (def.isForTesting === false
               || def.isGlobal === true
-              || def.methods.length === 0
               || def.isAbstract === true) {
             // todo, fix, there might be global test methods
             continue;
           }
 
-          const methods: string[] = [];
-          for (const m of def.methods) {
-            if (m.isForTesting === false) {
-              continue;
-            }
-            methods.push(m.name);
-          }
+          const methods = this.findTestMethods(def, files, reg);
           if (methods.length === 0) {
             // FOR TESTING helper class without test methods, nothing to run; it might also
             // live in locals_imp, which is not exported from the .testclasses module
@@ -250,13 +301,33 @@ ret += `  return ret;
 }
 
 async function run() {
-  const skipCritical = process.argv[2] === "--skip-critical";
-  const onlyCritical = process.argv[2] === "--only-critical";
+  const args = process.argv.slice(2);
+  const skipCritical = args.includes("--skip-critical");
+  const onlyCritical = args.includes("--only-critical");
+  // --keep-going: a failing test does not end the run, the rest still runs and the failures are counted
+  const keepGoing = args.includes("--keep-going");
+  // --filter <text>: only the test methods whose "OBJECT: localclass->method" contains the text, case insensitive
+  const filter = args.includes("--filter") ? (args[args.indexOf("--filter") + 1] || "").toUpperCase() : undefined;
+  let failed = 0;
+  let ran = 0;
+  const fail = (what, err) => {
+    if (keepGoing === false) throw err;
+    failed++;
+    console.log(what + ", FAILED");
+    console.log(err);
+  };
   for (const st of getData()) {
+    const methods = filter === undefined ? st.methods : st.methods.filter(m => (st.objectName + ": " + st.localClass + "->" + m.name).toUpperCase().includes(filter));
+    if (filter !== undefined && methods.length === 0) continue;
     const imported = await import(st.filename);
     const localClass = imported[st.localClass];
-    if (localClass.class_setup) await localClass.class_setup();
-    for (const m of st.methods) {
+    try {
+      if (localClass.class_setup) await localClass.class_setup();
+    } catch (err) {
+      fail(st.objectName + ": " + st.localClass + ", class_setup", err);
+      continue;
+    }
+    for (const m of methods) {
       const prefix = st.objectName + ": running " + st.localClass + "->" + m.name;
       if (m.skip) {
         console.log(prefix + ", skipped due to configuration");
@@ -265,22 +336,54 @@ async function run() {
       } else if (onlyCritical && st.riskLevel !== "CRITICAL") {
         console.log(prefix + ", skipped due to risk level " + st.riskLevel);
       } else {
-        const test = await (new localClass()).constructor_();
-        ${callSpecial("setup")}
-        console.log(prefix);
-        await test.FRIENDS_ACCESS_INSTANCE[m.name]();
-        ${callSpecial("teardown")}
+        ran++;
+        let test = undefined;
+        try {
+          test = await (new localClass()).constructor_();
+          ${callSpecial("setup")}
+          console.log(prefix);
+          await test.FRIENDS_ACCESS_INSTANCE[m.name]();
+        } catch (err) {
+          fail(prefix, err);
+          // the fixture is still torn down, the next test starts from a clean state
+          try {
+            if (test) {
+              ${callSpecial("teardown")}
+            }
+          } catch (err2) {
+            console.log(err2);
+          }
+          continue;
+        }
+        try {
+          ${callSpecial("teardown")}
+        } catch (err) {
+          fail(prefix + ", teardown", err);
+        }
       }
     }
-    if (localClass.class_teardown) await localClass.class_teardown();
+    try {
+      if (localClass.class_teardown) await localClass.class_teardown();
+    } catch (err) {
+      fail(st.objectName + ": " + st.localClass + ", class_teardown", err);
+    }
   }
+  if (filter !== undefined && ran === 0) {
+    throw new Error("no test method matches --filter " + filter);
+  }
+  if (failed > 0) {
+    console.log(failed + " failed, " + ran + " run");
+  }
+  return failed;
 }
 
-run().then(() => {
-  process.exit(0);
+run().then((failed) => {
+  process.exitCode = failed > 0 ? 1 : 0;
 }).catch((err) => {
   console.log(err);
-  process.exit(1);
+  process.exitCode = 1;
+}).finally(() => {
+  setTimeout(() => process.exit(), 2000).unref();
 });`;
 
     return ret;
