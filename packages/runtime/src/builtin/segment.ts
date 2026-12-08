@@ -15,7 +15,8 @@ export function segment(input: {val: ICharacter | string, index: INumeric | numb
   }
   let index = position(input.index)!;
 
-  if (index === 0 || sep.length === 0) {
+  // an empty value has no segment at all, while split( ) gives one empty element for it
+  if (index === 0 || sep.length === 0 || val === "") {
     throwError("CX_SY_STRG_PAR_VAL");
   }
 

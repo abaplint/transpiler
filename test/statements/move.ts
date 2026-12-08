@@ -6,7 +6,7 @@ import {UnknownTypesEnum} from "../../packages/transpiler/src/types";
 let abap: ABAP;
 
 async function run(contents: string, skipVersionCheck = false) {
-  return runFiles(abap, [{filename: "zfoobar_move.prog.abap", contents}], {skipVersionCheck});
+  return runFiles(abap, [{filename: "zfoobar_move1.prog.abap", contents}], {skipVersionCheck});
 }
 
 describe("Running statements - MOVE", () => {
@@ -360,7 +360,7 @@ WRITE / time.`;
 PARAMETERS p_prog TYPE i.
 %_p_prog_%_app_%-text = 'Program'.
 WRITE 'ran'.`;
-    const js = await run(code, true);
+    const js = await run(code);
     const f = new AsyncFunction("abap", js);
     await f(abap);
     expect(abap.console.get()).to.equal("ran");
@@ -382,8 +382,8 @@ START-OF-SELECTION.
   WRITE 'before'.
   DATA result TYPE i.
   result = lcl=>run( io = NEW zcl_not_there( ) ).`;
-    const js = await runFiles(abap, [{filename: "zfoobar_move.prog.abap", contents: code}],
-                              {skipVersionCheck: true, unknownTypes: UnknownTypesEnum.runtimeError, ignoreSyntaxCheck: true});
+    const js = await runFiles(abap, [{filename: "zfoobar_move2.prog.abap", contents: code}],
+                              {skipVersionCheck: false, unknownTypes: UnknownTypesEnum.runtimeError, ignoreSyntaxCheck: true});
     const f = new AsyncFunction("abap", js);
     let message = "";
     try {
