@@ -22,6 +22,7 @@ import {dynamicCallLookup} from "./dynamic_call_lookup";
 import {CharacterFactory} from "./character_factory";
 import {ABAPEventing} from "./abap_eventing";
 import {isLineNotFound} from "./is_line_not_found";
+import {setMethodResult} from "./set_method_result";
 import {parametersCall} from "./parameters_call";
 import {alphaIn} from "./alpha";
 import {DatasetHost} from "./dataset/dataset";
@@ -78,6 +79,7 @@ export class ABAP {
   public dynamicOrderBy = dynamicOrderBy;
   public sqlEscape = sqlEscape;
   public isLineNotFound = isLineNotFound;
+  public setMethodResult = setMethodResult;
   public buildDbTableName = buildDbTableName;
   public ClassicError = ClassicError;
   public dynamicCallLookup = dynamicCallLookup;
