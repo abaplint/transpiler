@@ -389,4 +389,66 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("ping");
   });
 
+  it("SET HANDLER FOR a field symbol that points to the object", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    EVENTS ping.
+    METHODS fire.
+    METHODS on_ping FOR EVENT ping OF lcl.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD fire.
+    RAISE EVENT ping.
+  ENDMETHOD.
+  METHOD on_ping.
+    WRITE 'ping'.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA obj TYPE REF TO lcl.
+  FIELD-SYMBOLS <obj> TYPE REF TO lcl.
+  obj = NEW lcl( ).
+  ASSIGN obj TO <obj>.
+  SET HANDLER obj->on_ping FOR <obj>.
+  obj->fire( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("ping");
+  });
+
+  it("SET HANDLER FOR an unassigned field symbol, GETWA_NOT_ASSIGNED", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    EVENTS ping.
+    METHODS fire.
+    METHODS on_ping FOR EVENT ping OF lcl.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD fire.
+    RAISE EVENT ping.
+  ENDMETHOD.
+  METHOD on_ping.
+    WRITE 'ping'.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA obj TYPE REF TO lcl.
+  FIELD-SYMBOLS <obj> TYPE REF TO lcl.
+  obj = NEW lcl( ).
+  SET HANDLER obj->on_ping FOR <obj>.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+      expect.fail();
+    } catch (e) {
+      expect(e.toString()).to.contain("GETWA_NOT_ASSIGNED");
+    }
+  });
+
 });
