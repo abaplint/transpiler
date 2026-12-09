@@ -50,10 +50,7 @@ export async function deleteInternal(target: Table | HashedTable | FieldSymbol, 
     }
   }
 
-  if (options?.to) {
-    if (options?.where !== undefined) {
-      throw new Error("DeleteInternalTodo");
-    }
+  if (options?.to && options?.where === undefined) {
     const from = options.from?.get() ?? 1;
     const to = Math.min(options.to.get(), target.array().length);
     let removed = 0;
@@ -139,11 +136,22 @@ export async function deleteInternal(target: Table | HashedTable | FieldSymbol, 
     return;
   }
 
+  // FROM idx1 TO idx2 WHERE: only the rows in the index range are checked, the
+  // positions are those of the table before the first row is deleted
+  const first = options?.from?.get() ?? 1;
+  const last = options?.to?.get() ?? Number.MAX_SAFE_INTEGER;
+  let position = 0;
   let deleted = 0;
   for await (const i of loop(target)) {
     index = abap.builtin.sy.get().tabix.get() - 1;
+    position++;
 
     if (options?.where) {
+      if (position < first) {
+        continue;
+      } else if (position > last) {
+        break;
+      }
       const row = i instanceof Structure ? i.get() : {table_line: i};
       if (await options.where(row) === true) {
         if (target instanceof HashedTable) {
