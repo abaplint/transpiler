@@ -126,4 +126,31 @@ WRITE / lines( lr_tab->* ).`;
     expect(abap.console.get()).to.equal("2\n1");
   });
 
+  it("REF data( ) into an inline declaration", async () => {
+    const code = `
+DATA lv_int TYPE i VALUE 7.
+DATA(lo_ref) = REF data( lv_int ).
+ASSIGN lo_ref->* TO FIELD-SYMBOL(<lv_any>).
+WRITE <lv_any>.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("7");
+  });
+
+  it("REF data( ) into a declared generic reference", async () => {
+    const code = `
+DATA lv_int TYPE i VALUE 5.
+DATA lr TYPE REF TO data.
+FIELD-SYMBOLS <lv_any> TYPE any.
+lr = REF data( lv_int ).
+lv_int = 6.
+ASSIGN lr->* TO <lv_any>.
+WRITE <lv_any>.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("6");
+  });
+
 });
