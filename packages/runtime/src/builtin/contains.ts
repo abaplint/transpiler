@@ -1,6 +1,8 @@
 import {String} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
+import {throwError} from "../throw_error";
+import {position} from "./_position";
 
 export type ContainsInput = {
   val: ICharacter
@@ -15,23 +17,52 @@ export type ContainsInput = {
 };
 
 export function contains(input: ContainsInput) {
-  if (input.case !== undefined
-      || input.off !== undefined
-      || input.len !== undefined
-      || input.occ !== undefined) {
-    throw new Error("runtime, contains() todo");
+  let val = input.val.get();
+
+  // the search range, off and len as contains_any_of( ) reads them
+  const off = position(input.off) ?? 0;
+  const len = position(input.len);
+  if (off < 0 || off > val.length) {
+    throwError("CX_SY_RANGE_OUT_OF_BOUNDS");
+  }
+  if (len !== undefined && (len < 0 || off + len > val.length)) {
+    throwError("CX_SY_RANGE_OUT_OF_BOUNDS");
+  }
+  val = val.substring(off, len === undefined ? val.length : off + len);
+
+  const occ = position(input.occ) ?? 1;
+  if (occ <= 0) {
+    throw new Error("runtime, contains() todo, occ not positive");
   }
 
-  let ret = " ";
+  // case defaults to abap_true, the search is case sensitive
+  const insensitive = input.case !== undefined && input.case.get() !== "X";
+  const fold = (s: string) => insensitive ? s.toLowerCase() : s;
+
+  let ret = false;
   if (input.regex) {
-    ret = input.val.get().match(input.regex.get()) !== null ? "X" : " ";
+    const found = val.match(new RegExp(input.regex.get(), insensitive ? "gi" : "g"));
+    ret = found !== null && found.length >= occ;
   } else if (input.sub) {
-    ret = input.val.get().includes(input.sub.get()) ? "X" : " ";
+    const sub = fold(input.sub.get());
+    const text = fold(val);
+    let count = 0;
+    let from = 0;
+    while (count < occ) {
+      const found = text.indexOf(sub, from);
+      if (found < 0) {
+        break;
+      }
+      count++;
+      from = found + 1;
+    }
+    ret = count >= occ;
   } else if (input.start) {
-    ret = input.val.get().startsWith(input.start.get()) ? "X" : " ";
+    // with occ, the substring occurs occ times in a row at the start
+    ret = fold(val).startsWith(fold(input.start.get()).repeat(occ));
   } else if (input.end) {
-    ret = input.val.get().endsWith(input.end.get()) ? "X" : " ";
+    ret = fold(val).endsWith(fold(input.end.get()).repeat(occ));
   }
 
-  return new String().set(ret);
+  return new String().set(ret ? "X" : " ");
 }
