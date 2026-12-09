@@ -1,6 +1,6 @@
 import {expect} from "chai";
 import {ABAP, MemoryConsole} from "../../packages/runtime/src";
-import {AsyncFunction, runFiles} from "../_utils";
+import {AsyncFunction, compileFiles, runFiles} from "../_utils";
 
 let abap: ABAP;
 
@@ -762,6 +762,78 @@ lcl=>echo( \`Y\` ).`;
     const f = new AsyncFunction("abap", js);
     await f(abap);
     expect(abap.console.get()).to.equal("X\nY");
+  });
+
+  it("CALL METHOD of a local class of the program by its absolute type name", async () => {
+    const code = `
+CLASS lcl_events DEFINITION.
+  PUBLIC SECTION.
+    CLASS-METHODS on_click.
+ENDCLASS.
+CLASS lcl_events IMPLEMENTATION.
+  METHOD on_click.
+    WRITE / 'clicked'.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  CALL METHOD ('\\PROGRAM=ZFOOBAR\\CLASS=LCL_EVENTS')=>on_click.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("clicked");
+  });
+
+  it("CALL METHOD of a local class of a class pool by its absolute type name", async () => {
+    const clas = `CLASS zcl_pool DEFINITION PUBLIC.
+  PUBLIC SECTION.
+ENDCLASS.
+CLASS zcl_pool IMPLEMENTATION.
+ENDCLASS.`;
+    const locals = `CLASS lcl_events DEFINITION.
+  PUBLIC SECTION.
+    CLASS-METHODS on_click.
+ENDCLASS.
+CLASS lcl_events IMPLEMENTATION.
+  METHOD on_click.
+    WRITE / 'clicked'.
+  ENDMETHOD.
+ENDCLASS.`;
+    const prog = `
+DATA lv_name TYPE string.
+lv_name = '\\CLASS-POOL=ZCL_POOL\\CLASS=LCL_EVENTS'.
+CALL METHOD (lv_name)=>on_click.`;
+    const result = await compileFiles([
+      {filename: "zcl_pool.clas.abap", contents: clas},
+      {filename: "zcl_pool.clas.locals_imp.abap", contents: locals},
+      {filename: "zfoobar.prog.abap", contents: prog},
+    ]);
+    const js = "global.abap = abap;\n" + result.objects.map(o => o.chunk.getCode()).join("\n");
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("clicked");
+  });
+
+  it("CALL METHOD of a global class by its absolute type name", async () => {
+    const code = `
+CALL METHOD ('\\CLASS=ZCL_GLOBAL')=>run.`;
+    const clas = `CLASS zcl_global DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-METHODS run.
+ENDCLASS.
+CLASS zcl_global IMPLEMENTATION.
+  METHOD run.
+    WRITE / 'global'.
+  ENDMETHOD.
+ENDCLASS.`;
+    const result = await compileFiles([
+      {filename: "zcl_global.clas.abap", contents: clas},
+      {filename: "zfoobar.prog.abap", contents: code},
+    ]);
+    const js = "global.abap = abap;\n" + result.objects.map(o => o.chunk.getCode()).join("\n");
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("global");
   });
 
 });
