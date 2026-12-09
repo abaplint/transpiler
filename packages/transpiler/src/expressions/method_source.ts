@@ -23,7 +23,7 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
    *  then a global class. name is the JS code of the name. Returns the JS name of a variable holding the class */
   private dynamicClass(name: string, ret: Chunk, traversal: Traversal): string {
     const id = UniqueIdentifier.get();
-    ret.appendString(`const ${id} = abap.Classes["${traversal.buildPrefix()}" + ${name}.trimEnd()] ?? abap.Classes[${name}.trimEnd()];\n`);
+    ret.appendString(`const ${id} = abap.dynamicClassLookup("${traversal.buildPrefix()}", ${name});\n`);
     return id;
   }
 
@@ -48,7 +48,8 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
           call = this.dynamicClass(t, ret, traversal);
           ret.appendString(`if (${call} === undefined) { if (${illegalClass} === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_CLASS not found"; } else {throw new ${illegalClass}(); } }\n`);
         } else if (second.get() instanceof Expressions.Constant) {
-          call = this.dynamicClass(second.getFirstToken().getStr(), ret, traversal);
+          // the constant as a value, a backslash in an absolute type name, '\CLASS=ZCL_FOO', is escaped
+          call = this.dynamicClass(traversal.traverse(second).getCode() + ".get()", ret, traversal);
           ret.appendString(`if (${call} === undefined) { if (${illegalClass} === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_CLASS not found"; } else {throw new ${illegalClass}(); } }\n`);
 
           const name = children[i + 2];
