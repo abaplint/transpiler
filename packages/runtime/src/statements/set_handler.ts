@@ -13,7 +13,7 @@ export function setHandler(eventReference: ABAPEventReference,
   if (forObject instanceof FieldSymbol) {
     const pointer = forObject.getPointer();
     if (pointer === undefined) {
-      throw new Error("CX_SY SOMETHING TODO");
+      throw new Error("GETWA_NOT_ASSIGNED");
     }
     return setHandler(eventReference, methods, pointer, activation);
   } else if (forObject instanceof ABAPObject && forObject.get() === undefined) {
