@@ -117,4 +117,36 @@ WRITE / lv.`;
     expect(abap.console.get()).to.equal("7");
   });
 
+  it("CONV with LET, a field symbol on a table row", async () => {
+    const code = `
+TYPES ty_t TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA lt TYPE ty_t.
+DATA lv TYPE i.
+lt = VALUE #( ( 2 ) ( 5 ) ).
+lv = CONV i( LET <c> = lt[ 2 ] IN <c> + 1 ).
+WRITE / lv.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("6");
+  });
+
+  it("CONV with LET, a field symbol and a field, a component of the row", async () => {
+    const code = `
+TYPES: BEGIN OF ty_s,
+         name TYPE string,
+         num  TYPE i,
+       END OF ty_s.
+TYPES ty_t TYPE STANDARD TABLE OF ty_s WITH EMPTY KEY.
+DATA lt TYPE ty_t.
+DATA lv TYPE string.
+lt = VALUE #( ( name = \`a\` num = 1 ) ( name = \`b\` num = 2 ) ).
+lv = CONV string( LET <r> = lt[ name = \`b\` ] n = <r>-num * 10 IN |{ <r>-name }{ n }| ).
+WRITE / lv.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("b20");
+  });
+
 });
