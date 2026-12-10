@@ -129,6 +129,11 @@ export class TranspileTypes {
     } else if (type instanceof abaplint.BasicTypes.DataReference) {
       resolved = "DataReference";
       extra = this.toType(type.getType(), undefined, registry, enumValueNames);
+      if (type.getType() instanceof abaplint.BasicTypes.AnyType
+          || type.getType() instanceof abaplint.BasicTypes.DataType) {
+        // the Character(4) stands in for the generic type, the runtime must not take it for one
+        extra += ", {generic: true}";
+      }
     } else if (type instanceof abaplint.BasicTypes.StructureType) {
       resolved = "Structure";
       const list: string[] = [];

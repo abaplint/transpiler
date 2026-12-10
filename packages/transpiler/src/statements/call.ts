@@ -16,7 +16,8 @@ export class CallTranspiler implements IStatementTranspiler {
         )?.findDirectExpression(abaplint.Expressions.ParameterT
         )?.findDirectExpression(abaplint.Expressions.Target);
       if (receiving) {
-        pre = traversal.traverse(receiving).getCode() + ".set(";
+        // a failing conversion into the RECEIVING target is a runtime error, see abap.setMethodResult
+        pre = "abap.setMethodResult(" + traversal.traverse(receiving).getCode() + ", ";
         post = ")";
       }
 
@@ -33,6 +34,12 @@ export class CallTranspiler implements IStatementTranspiler {
       const chainChunk = new MethodCallChainTranspiler(receiving === undefined).transpile(chain, traversal);
       let chainCode = chainChunk.getCode();
       if (chainCode.startsWith("await super.constructor(")) {
+        const def = traversal.getClassDefinition(node.getFirstToken());
+        if (def !== undefined && def.getSuperClass() === undefined) {
+          // a class without a superclass inherits from OBJECT, whose constructor does nothing,
+          // the JS class extends nothing and has no super.constructor_ to call
+          return new Chunk();
+        }
 // semantics of constructors in JS vs ABAP is different, so the "constructor_" has been introduced,
         chainCode = chainCode.replace("await super.constructor(", "await super.constructor_(");
       }
@@ -70,7 +77,7 @@ export class CallTranspiler implements IStatementTranspiler {
       const receiving = node.findFirstExpression(abaplint.Expressions.MethodParameters)?.findExpressionAfterToken("RECEIVING");
       if (receiving) {
         const target = traversal.traverse(receiving.findDirectExpression(abaplint.Expressions.Target));
-        pre = target.getCode() + ".set(";
+        pre = "abap.setMethodResult(" + target.getCode() + ", ";
         post = ")";
       }
 

@@ -1,5 +1,5 @@
 import {ExtraCX, throwError} from "../throw_error";
-import {ABAPObject, FieldSymbol} from "../types";
+import {ABAPObject, DataReference, FieldSymbol} from "../types";
 import {ABAP} from "..";
 
 declare const abap: ABAP;
@@ -25,6 +25,20 @@ export async function cast(target: ABAPObject | FieldSymbol, source: ABAPObject,
     return;
   } else if (target instanceof FieldSymbol && target.getPointer() === undefined) {
     throw new Error("GETWA_NOT_ASSIGNED");
+  }
+
+  // ?= between data references: no static check (that is what makes it a cast), the object the source points to
+  // must fit the target's type instead
+  const targetRef = target instanceof FieldSymbol ? target.getPointer() : target;
+  if (targetRef instanceof DataReference && (source as any) instanceof DataReference) {
+    const pointer = (source as any as DataReference).getPointer();
+    const type = targetRef.getType();
+    if (pointer !== undefined && targetRef.isGeneric() === false && type !== undefined
+        && type.constructor !== pointer.constructor) {
+      throwError("CX_SY_MOVE_CAST_ERROR", extra);
+    }
+    targetRef.assign(pointer);
+    return target;
   }
 
   let targetName: string | undefined = undefined;
