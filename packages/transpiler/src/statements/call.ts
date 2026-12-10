@@ -34,6 +34,12 @@ export class CallTranspiler implements IStatementTranspiler {
       const chainChunk = new MethodCallChainTranspiler(receiving === undefined).transpile(chain, traversal);
       let chainCode = chainChunk.getCode();
       if (chainCode.startsWith("await super.constructor(")) {
+        const def = traversal.getClassDefinition(node.getFirstToken());
+        if (def !== undefined && def.getSuperClass() === undefined) {
+          // a class without a superclass inherits from OBJECT, whose constructor does nothing,
+          // the JS class extends nothing and has no super.constructor_ to call
+          return new Chunk();
+        }
 // semantics of constructors in JS vs ABAP is different, so the "constructor_" has been introduced,
         chainCode = chainCode.replace("await super.constructor(", "await super.constructor_(");
       }

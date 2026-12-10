@@ -41,7 +41,15 @@ export class ABAPObject  {
     if (value instanceof ABAPObject) {
       this.value = value.get();
     } else if (value instanceof FieldSymbol) {
-      this.value = value.getPointer().get();
+      const pointer = value.getPointer();
+      if (pointer === undefined) {
+        throw new Error("GETWA_NOT_ASSIGNED");
+      } else if (!(pointer instanceof ABAPObject)) {
+        // a generic field symbol can hold a data reference or any other data object,
+        // only an object reference can be moved into an object reference
+        throw new Error("OBJECTS_MOVE_NOT_SUPPORTED");
+      }
+      this.value = pointer.get();
     } else {
       this.value = value;
     }
