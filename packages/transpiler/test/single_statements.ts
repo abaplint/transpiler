@@ -61,7 +61,7 @@ describe("Single statements", () => {
     {abap: "foo->method( ).",                         js: "await (foo.get() ?? abap.throwRefIsInitial()).method();",                       skip: false},
     {abap: "foo->method( 1 ).",                       js: "await foo.get().method(abap.IntegerFactory.get(1));",             skip: true}, // todo, hmm, need to know the default parameter name?
     {abap: "foo->method( bar = 2 moo = 1 ).",         js: "await (foo.get() ?? abap.throwRefIsInitial()).method({bar: abap.IntegerFactory.get(2), moo: abap.IntegerFactory.get(1)});",       skip: false},
-    {abap: "moo = foo->method( ).",                   js: "moo.set((await (foo.get() ?? abap.throwRefIsInitial()).method()));",              skip: false},
+    {abap: "moo = foo->method( ).",                   js: "abap.setMethodResult(moo, (await (foo.get() ?? abap.throwRefIsInitial()).method()));", skip: false},
     {abap: "FORM foo. ENDFORM.",                      js: "async function foo(INPUT) {\n}\nabap.Forms['PROG-ZFOOBAR-FOO'] = foo;",                       skip: false},
     {abap: "PERFORM foo.",                            js: "await foo({});",                       skip: false},
     {abap: "PERFORM foo IN PROGRAM zsdfsd.",                        js: `if (abap.Forms['PROG-ZSDFSD-FOO'] === undefined) { if (Object.keys(abap.Forms).some(k => k.startsWith('PROG-ZSDFSD-'))) { if (abap.Classes['CX_SY_DYN_CALL_ILLEGAL_FORM'.trimEnd()] === undefined) { throw \"CX_SY_DYN_CALL_ILLEGAL_FORM not found\"; } else { throw await new abap.Classes['CX_SY_DYN_CALL_ILLEGAL_FORM'.trimEnd()]().constructor_(); } } else { if (abap.Classes['CX_SY_PROGRAM_NOT_FOUND'.trimEnd()] === undefined) { throw \"CX_SY_PROGRAM_NOT_FOUND not found\"; } else { throw await new abap.Classes['CX_SY_PROGRAM_NOT_FOUND'.trimEnd()]().constructor_(); } } }\nawait abap.Forms['PROG-ZSDFSD-FOO']({});`,                       skip: false},
@@ -69,7 +69,7 @@ describe("Single statements", () => {
     {abap: "PERFORM foo in program (var) changing moo.",            js: `if (abap.Forms['PROG-' + $var.get().trimEnd() + '-FOO'] === undefined) { if (Object.keys(abap.Forms).some(k => k.startsWith('PROG-' + $var.get().trimEnd() + '-'))) { if (abap.Classes['CX_SY_DYN_CALL_ILLEGAL_FORM'.trimEnd()] === undefined) { throw \"CX_SY_DYN_CALL_ILLEGAL_FORM not found\"; } else { throw await new abap.Classes['CX_SY_DYN_CALL_ILLEGAL_FORM'.trimEnd()]().constructor_(); } } else { if (abap.Classes['CX_SY_PROGRAM_NOT_FOUND'.trimEnd()] === undefined) { throw \"CX_SY_PROGRAM_NOT_FOUND not found\"; } else { throw await new abap.Classes['CX_SY_PROGRAM_NOT_FOUND'.trimEnd()]().constructor_(); } } }\nawait abap.Forms['PROG-' + $var.get().trimEnd() + '-FOO']({"moo": moo});`,                       skip: false},
 //    {abap: "PERFORM ('ASDF') IN PROGRAM ('ASDF') TABLES bar.",      js: `throw new Error("PerformTranspiler FormName not found");`,                       skip: false},
     {abap: "DATA foo TYPE STANDARD TABLE OF string.",
-      js: `let foo = abap.types.TableFactory.construct(new abap.types.String({qualifiedName: "STRING"}), {"withHeader":false,"keyType":"USER","primaryKey":{"name":"primary_key","type":"STANDARD","isUnique":false,"keyFields":[]},"secondary":[]}, "");`,         skip: false},
+      js: `let foo = abap.types.TableFactory.construct(new abap.types.String({qualifiedName: "STRING"}), {"withHeader":false,"keyType":"DEFAULT","primaryKey":{"name":"primary_key","type":"STANDARD","isUnique":false,"keyFields":[]},"secondary":[]}, "");`,         skip: false},
     {abap: "SPLIT foo AT bar INTO TABLE moo.",            js: "abap.statements.split({source: foo, at: bar, table: moo});",    skip: false},
     {abap: "SPLIT |blah| AT '.' INTO lv_major lv_minor.", js: "abap.statements.split({source: new abap.types.String().set(`blah`), at: abap.CharacterFactory.get(1, '.'), targets: [lv_major,lv_minor]});",    skip: false},
     {abap: "WRITE |moo|.",                            js: "abap.statements.write(new abap.types.String().set(`moo`));",                                  skip: false},
@@ -367,7 +367,7 @@ await abap.Classes['KERNEL_AUTHORITY_CHECK'].call({object: abap.CharacterFactory
 await abap.Classes['KERNEL_AUTHORITY_CHECK'].call({object: obj,user: usr,fields: [{id: id1, field: val1}, {id: id2, dummy: true}]});`},
 
     {abap: `CALL METHOD bar RECEIVING field = field.`,
-      js: `field.set(await bar());`},
+      js: `abap.setMethodResult(field, await bar());`},
     {abap: `CALL METHOD bar->name( ).`,
       js: `await (bar.get() ?? abap.throwRefIsInitial()).name();`},
     {abap: `CALL METHOD bar->name.`,
@@ -381,7 +381,7 @@ await abap.Classes['KERNEL_AUTHORITY_CHECK'].call({object: obj,user: usr,fields:
   EXCEPTIONS
     component_not_found = 4 ).`,
     js: `try {
-  rs_node_type.get().dd.set(await (lo_sdescr.get() ?? abap.throwRefIsInitial()).get_component_type({p_name: rs_node_type.get().target_field_name}));
+  abap.setMethodResult(rs_node_type.get().dd, await (lo_sdescr.get() ?? abap.throwRefIsInitial()).get_component_type({p_name: rs_node_type.get().target_field_name}));
   abap.builtin.sy.get().subrc.set(0);
 } catch (e) {
   if (e.classic) {
