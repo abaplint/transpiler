@@ -171,3 +171,94 @@ WRITE / target.`);
   });
 
 });
+
+// A character-like operand of an arithmetic expression is converted to the calculation type:
+// text that is no number raises CX_SY_CONVERSION_NO_NUMBER, measured on a system
+describe("Running Examples - a character operand that is no number", () => {
+
+  beforeEach(async () => {
+    abap = new ABAP({console: new MemoryConsole()});
+  });
+
+  const program = `
+TYPES ty_c TYPE c LENGTH 10.
+DATA lt_in TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
+DATA lv_c TYPE ty_c.
+DATA lv_s TYPE string.
+DATA lv_i TYPE i.
+DATA lv_f TYPE f.
+DATA lv_p TYPE p LENGTH 10 DECIMALS 2.
+DATA lv_r TYPE string.
+APPEND \`X\` TO lt_in.
+APPEND \`1X\` TO lt_in.
+APPEND \`\` TO lt_in.
+APPEND \` \` TO lt_in.
+APPEND \`1.5\` TO lt_in.
+APPEND \`12-\` TO lt_in.
+APPEND \`-12\` TO lt_in.
+APPEND \`+3\` TO lt_in.
+APPEND \` 7 \` TO lt_in.
+APPEND \`0x1\` TO lt_in.
+APPEND \`.5\` TO lt_in.
+APPEND \`1,5\` TO lt_in.
+LOOP AT lt_in INTO lv_s.
+  lv_c = lv_s.
+  lv_r = |[{ lv_s }]|.
+  TRY.
+      lv_i = lv_c + 1.
+      lv_r = |{ lv_r } c+1->i={ lv_i }|.
+    CATCH cx_sy_conversion_no_number.
+      lv_r = |{ lv_r } c+1->i=NO_NUMBER|.
+  ENDTRY.
+  TRY.
+      lv_i = lv_s + 1.
+      lv_r = |{ lv_r } s+1->i={ lv_i }|.
+    CATCH cx_sy_conversion_no_number.
+      lv_r = |{ lv_r } s+1->i=NO_NUMBER|.
+  ENDTRY.
+  TRY.
+      lv_f = lv_c * 2.
+      lv_r = |{ lv_r } c*2->f={ lv_f }|.
+    CATCH cx_sy_conversion_no_number.
+      lv_r = |{ lv_r } c*2->f=NO_NUMBER|.
+  ENDTRY.
+  TRY.
+      lv_p = 1 - lv_s.
+      lv_r = |{ lv_r } 1-s->p={ lv_p }|.
+    CATCH cx_sy_conversion_no_number.
+      lv_r = |{ lv_r } 1-s->p=NO_NUMBER|.
+  ENDTRY.
+  TRY.
+      lv_i = lv_c + lv_s.
+      lv_r = |{ lv_r } c+s->i={ lv_i }|.
+    CATCH cx_sy_conversion_no_number.
+      lv_r = |{ lv_r } c+s->i=NO_NUMBER|.
+  ENDTRY.
+  WRITE / lv_r.
+ENDLOOP.
+TRY.
+    lv_i = 'X' + 1.
+    WRITE / |literal: { lv_i }|.
+  CATCH cx_sy_conversion_no_number.
+    WRITE / 'literal: NO_NUMBER'.
+ENDTRY.`;
+
+  it("c and string operands, as on a system", async () => {
+    await run(program);
+    const nn = "NO_NUMBER";
+    expect(abap.console.get()).to.equal([
+      `[X] c+1->i=${nn} s+1->i=${nn} c*2->f=${nn} 1-s->p=${nn} c+s->i=${nn}`,
+      `[1X] c+1->i=${nn} s+1->i=${nn} c*2->f=${nn} 1-s->p=${nn} c+s->i=${nn}`,
+      "[] c+1->i=1 s+1->i=1 c*2->f=0 1-s->p=1.00 c+s->i=0",
+      "[ ] c+1->i=1 s+1->i=1 c*2->f=0 1-s->p=1.00 c+s->i=0",
+      "[1.5] c+1->i=3 s+1->i=3 c*2->f=3 1-s->p=-0.50 c+s->i=3",
+      "[12-] c+1->i=-11 s+1->i=-11 c*2->f=-24 1-s->p=13.00 c+s->i=-24",
+      "[-12] c+1->i=-11 s+1->i=-11 c*2->f=-24 1-s->p=13.00 c+s->i=-24",
+      "[+3] c+1->i=4 s+1->i=4 c*2->f=6 1-s->p=-2.00 c+s->i=6",
+      "[ 7 ] c+1->i=8 s+1->i=8 c*2->f=14 1-s->p=-6.00 c+s->i=14",
+      `[0x1] c+1->i=${nn} s+1->i=${nn} c*2->f=${nn} 1-s->p=${nn} c+s->i=${nn}`,
+      "[.5] c+1->i=2 s+1->i=2 c*2->f=1 1-s->p=0.50 c+s->i=1",
+      `[1,5] c+1->i=${nn} s+1->i=${nn} c*2->f=${nn} 1-s->p=${nn} c+s->i=${nn}`,
+      `literal: ${nn}`].join("\n"));
+  });
+});

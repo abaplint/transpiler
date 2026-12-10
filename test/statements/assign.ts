@@ -906,6 +906,100 @@ START-OF-SELECTION.
     expect(abap.console.getTrimmed()).to.equal("0");
   });
 
+  it("dynamic name, a reference typed with an interface reaches only that interface's components", async () => {
+    // as on an ABAP Platform system: an interface reference reaches the components of its
+    // interface, a class or OBJECT reference every component of the dynamic type
+    const code = `
+INTERFACE lif_inner.
+  DATA inner TYPE i.
+ENDINTERFACE.
+
+INTERFACE lif_outer.
+  INTERFACES lif_inner.
+  DATA outer TYPE i.
+ENDINTERFACE.
+
+CLASS lcl_super DEFINITION.
+  PUBLIC SECTION.
+    DATA base TYPE i.
+ENDCLASS.
+CLASS lcl_super IMPLEMENTATION.
+ENDCLASS.
+
+CLASS lcl_impl DEFINITION INHERITING FROM lcl_super.
+  PUBLIC SECTION.
+    INTERFACES lif_outer.
+    DATA own TYPE i.
+    DATA ref TYPE REF TO lif_outer.
+ENDCLASS.
+CLASS lcl_impl IMPLEMENTATION.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA li TYPE REF TO lif_outer.
+  DATA lo_super TYPE REF TO lcl_super.
+  DATA lo_obj TYPE REF TO object.
+  DATA lo_impl TYPE REF TO lcl_impl.
+  DATA lt_names TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
+  DATA lv_name TYPE string.
+  FIELD-SYMBOLS <any> TYPE any.
+
+  CREATE OBJECT lo_impl.
+  lo_impl->ref = lo_impl.
+  li = lo_impl.
+  lo_super = lo_impl.
+  lo_obj = lo_impl.
+
+  APPEND 'LI->OUTER' TO lt_names.
+  APPEND 'li->outer' TO lt_names.
+  APPEND 'LI->LIF_OUTER~OUTER' TO lt_names.
+  APPEND 'LI->LIF_INNER~INNER' TO lt_names.
+  APPEND 'LI->INNER' TO lt_names.
+  APPEND 'LI->LIF_OUTER~INNER' TO lt_names.
+  APPEND 'LI->OWN' TO lt_names.
+  APPEND 'LI->BASE' TO lt_names.
+  APPEND 'LO_SUPER->OWN' TO lt_names.
+  APPEND 'LO_SUPER->LIF_OUTER~OUTER' TO lt_names.
+  APPEND 'LO_SUPER->OUTER' TO lt_names.
+  APPEND 'LO_OBJ->OWN' TO lt_names.
+  APPEND 'LO_OBJ->LIF_INNER~INNER' TO lt_names.
+  APPEND 'LO_OBJ->REF->OUTER' TO lt_names.
+  APPEND 'LO_OBJ->REF->OWN' TO lt_names.
+  LOOP AT lt_names INTO lv_name.
+    UNASSIGN <any>.
+    ASSIGN (lv_name) TO <any>.
+    WRITE / |{ lv_name } { sy-subrc }|.
+  ENDLOOP.
+
+  ASSIGN li->('OWN') TO <any>.
+  WRITE / |li->('OWN') { sy-subrc }|.
+  ASSIGN li->('OUTER') TO <any>.
+  WRITE / |li->('OUTER') { sy-subrc }|.
+  ASSIGN lo_super->('OWN') TO <any>.
+  WRITE / |lo_super->('OWN') { sy-subrc }|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed()).to.equal(`LI->OUTER 0
+li->outer 0
+LI->LIF_OUTER~OUTER 0
+LI->LIF_INNER~INNER 0
+LI->INNER 4
+LI->LIF_OUTER~INNER 4
+LI->OWN 4
+LI->BASE 4
+LO_SUPER->OWN 0
+LO_SUPER->LIF_OUTER~OUTER 0
+LO_SUPER->OUTER 4
+LO_OBJ->OWN 0
+LO_OBJ->LIF_INNER~INNER 0
+LO_OBJ->REF->OUTER 0
+LO_OBJ->REF->OWN 4
+li->('OWN') 4
+li->('OUTER') 0
+lo_super->('OWN') 0`);
+  });
+
   it("interfaced field name", async () => {
     const code = `
 INTERFACE lif_intf.
