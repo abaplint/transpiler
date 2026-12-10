@@ -579,6 +579,191 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("called");
   });
 
+  it("IMPORTING by reference, the same type name, the actual itself", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES ty_flag TYPE c LENGTH 1.
+    TYPES ty_amount TYPE p LENGTH 8 DECIMALS 2.
+    TYPES ty_text TYPE string.
+    CLASS-METHODS flag IMPORTING val TYPE ty_flag ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS amount IMPORTING val TYPE ty_amount ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS text IMPORTING val TYPE ty_text ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS echo IMPORTING val TYPE ty_flag.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD flag.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD amount.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD text.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD echo.
+    WRITE / val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+DATA flag TYPE lcl=>ty_flag.
+WRITE / lcl=>flag( val = flag ref = REF #( flag ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("X");
+  });
+
+  it("IMPORTING by reference, c LENGTH 1 for a named c LENGTH 1, the actual itself", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES ty_flag TYPE c LENGTH 1.
+    TYPES ty_amount TYPE p LENGTH 8 DECIMALS 2.
+    TYPES ty_text TYPE string.
+    CLASS-METHODS flag IMPORTING val TYPE ty_flag ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS amount IMPORTING val TYPE ty_amount ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS text IMPORTING val TYPE ty_text ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS echo IMPORTING val TYPE ty_flag.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD flag.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD amount.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD text.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD echo.
+    WRITE / val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+DATA flag TYPE c LENGTH 1.
+WRITE / lcl=>flag( val = flag ref = REF #( flag ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("X");
+  });
+
+  it("IMPORTING by reference, p of the same length and decimals, the actual itself", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES ty_flag TYPE c LENGTH 1.
+    TYPES ty_amount TYPE p LENGTH 8 DECIMALS 2.
+    TYPES ty_text TYPE string.
+    CLASS-METHODS flag IMPORTING val TYPE ty_flag ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS amount IMPORTING val TYPE ty_amount ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS text IMPORTING val TYPE ty_text ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS echo IMPORTING val TYPE ty_flag.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD flag.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD amount.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD text.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD echo.
+    WRITE / val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+DATA amount TYPE p LENGTH 8 DECIMALS 2.
+WRITE / lcl=>amount( val = amount ref = REF #( amount ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("X");
+  });
+
+  it("IMPORTING by reference, string for a named string, the actual itself", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES ty_flag TYPE c LENGTH 1.
+    TYPES ty_amount TYPE p LENGTH 8 DECIMALS 2.
+    TYPES ty_text TYPE string.
+    CLASS-METHODS flag IMPORTING val TYPE ty_flag ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS amount IMPORTING val TYPE ty_amount ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS text IMPORTING val TYPE ty_text ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS echo IMPORTING val TYPE ty_flag.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD flag.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD amount.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD text.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD echo.
+    WRITE / val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+DATA text TYPE string.
+WRITE / lcl=>text( val = text ref = REF #( text ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("X");
+  });
+
+  it("IMPORTING by reference, a literal is still converted", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES ty_flag TYPE c LENGTH 1.
+    TYPES ty_amount TYPE p LENGTH 8 DECIMALS 2.
+    TYPES ty_text TYPE string.
+    CLASS-METHODS flag IMPORTING val TYPE ty_flag ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS amount IMPORTING val TYPE ty_amount ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS text IMPORTING val TYPE ty_text ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS echo IMPORTING val TYPE ty_flag.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD flag.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD amount.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD text.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD echo.
+    WRITE / val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+lcl=>echo( 'X' ).
+lcl=>echo( \`Y\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("X\nY");
+  });
+
   it("CALL METHOD of a local class of the program by its absolute type name", async () => {
     const code = `
 CLASS lcl_events DEFINITION.
