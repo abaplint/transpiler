@@ -21,7 +21,7 @@ export class FieldSymbolTranspiler implements IStatementTranspiler {
 
     const found = scope.findVariable(token.getStr());
     if (found === undefined) {
-      throw new Error("FieldSymbolTranspiler, var not found, \"" + token.getStr() + "\"");
+      throw new Error("FieldSymbolTranspiler, var not found, \"" + token.getStr() + "\", " + traversal.getFilename() + ", line: " + token.getRow());
     }
 
     let type = found.getType();
