@@ -2,6 +2,8 @@ import {Character, Date,Time,Hex, Float, Integer, DecFloat34, HexUInt8, Integer8
 import {XString} from "../types/xstring";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
+import {String} from "../types/string";
+import {throwError} from "../throw_error";
 
 export function parse(val: INumeric | ICharacter | string | number | Float | Integer |Integer8): number {
   if (typeof val === "number") {
@@ -51,4 +53,44 @@ export function parse(val: INumeric | ICharacter | string | number | Float | Int
   } else {
     return parse(val.get());
   }
+}
+
+const OPERAND_TEXT = /^([+-]?)(\d*\.?\d*)(?:[eE][+-]?\d+)?([+-]?)$/;
+const INTEGER_TEXT = /^\s*[+-]?\d+\s*$/;
+
+/** text that is an integer with an optional leading sign, the operators take a shortcut for it */
+export function isIntegerCharacter(value: String | Character): boolean {
+  return INTEGER_TEXT.test(value.get());
+}
+
+/** The text of a character-like operand of an arithmetic expression as a number. Blanks are
+ *  zero, the sign may lead or trail, "12-" is -12. Any other text, "X", "1X", "1,5" or "0x1",
+ *  raises CX_SY_CONVERSION_NO_NUMBER, as on a system. An exponent is accepted: the calculation
+ *  type f takes it, other calculation types do not, and here the calculation type is not known */
+export function parseOperandText(text: string): number {
+  const trimmed = text.trim();
+  if (trimmed === "") {
+    return 0;
+  }
+  const match = OPERAND_TEXT.exec(trimmed);
+  if (match === null
+      || match[2] === ""
+      || match[2] === "."
+      || (match[1] !== "" && match[3] !== "")) {
+    throwError("CX_SY_CONVERSION_NO_NUMBER");
+  }
+  const value = parseFloat(trimmed.substring(0, trimmed.length - match[3].length));
+  // + 0, so that "0-" is 0 and not -0
+  return (match[3] === "-" ? -value : value) + 0;
+}
+
+/** an operand of an arithmetic expression as a number, like parse(), but character-like text
+ *  that is no number raises CX_SY_CONVERSION_NO_NUMBER instead of giving NaN */
+export function parseOperand(val: INumeric | ICharacter | string | number | Float | Integer | Integer8): number {
+  if (typeof val === "string") {
+    return parseOperandText(val);
+  } else if (val instanceof Character || val instanceof String) {
+    return parseOperandText(val.get());
+  }
+  return parse(val);
 }
