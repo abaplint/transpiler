@@ -1,5 +1,6 @@
 import {ABAP, MemoryConsole} from "../../packages/runtime/src";
-import {AsyncFunction, runFiles} from "../_utils";
+import {expect} from "chai";
+import {AsyncFunction, compileFiles, runFiles} from "../_utils";
 
 let abap: ABAP;
 
@@ -575,6 +576,149 @@ START-OF-SELECTION.
     res = res && ref->name( ).
   ENDLOOP.
   ASSERT res = 'AB'.`);
+  });
+
+  it("DEFAULT with a constant of the superclass, unqualified", async () => {
+    await execute(`
+CLASS lcl_base DEFINITION.
+  PUBLIC SECTION.
+    CONSTANTS c_mode TYPE i VALUE 7.
+    CONSTANTS:
+      BEGIN OF c_kind,
+        text TYPE string VALUE 'txt',
+      END OF c_kind.
+ENDCLASS.
+CLASS lcl_mid DEFINITION INHERITING FROM lcl_base.
+ENDCLASS.
+CLASS lcl_sub DEFINITION INHERITING FROM lcl_mid.
+  PUBLIC SECTION.
+    METHODS run IMPORTING mode TYPE i DEFAULT c_mode RETURNING VALUE(r) TYPE i.
+    METHODS kind IMPORTING kind TYPE string DEFAULT c_kind-text RETURNING VALUE(r) TYPE string.
+    CLASS-METHODS stat IMPORTING mode TYPE i DEFAULT c_mode RETURNING VALUE(r) TYPE i.
+ENDCLASS.
+CLASS lcl_sub IMPLEMENTATION.
+  METHOD run.
+    r = mode.
+  ENDMETHOD.
+  METHOD kind.
+    r = kind.
+  ENDMETHOD.
+  METHOD stat.
+    r = mode.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA ref TYPE REF TO lcl_sub.
+  ref = NEW #( ).
+  ASSERT ref->run( ) = 7.
+  ASSERT ref->run( 3 ) = 3.
+  ASSERT ref->kind( ) = 'txt'.
+  ASSERT lcl_sub=>stat( ) = 7.`);
+  });
+
+  it("DEFAULT with a constant of the superclass named like a JavaScript keyword", async () => {
+    await execute(`
+CLASS lcl_base DEFINITION ABSTRACT.
+  PUBLIC SECTION.
+    CONSTANTS false TYPE i VALUE 0.
+    CONSTANTS true TYPE i VALUE 1.
+ENDCLASS.
+CLASS lcl_sub DEFINITION INHERITING FROM lcl_base.
+  PUBLIC SECTION.
+    METHODS on IMPORTING mode TYPE i DEFAULT true RETURNING VALUE(r) TYPE i.
+    METHODS off IMPORTING mode TYPE i DEFAULT false RETURNING VALUE(r) TYPE i.
+    CLASS-METHODS stat IMPORTING mode TYPE i DEFAULT true RETURNING VALUE(r) TYPE i.
+ENDCLASS.
+CLASS lcl_sub IMPLEMENTATION.
+  METHOD on.
+    r = mode.
+  ENDMETHOD.
+  METHOD off.
+    r = mode.
+  ENDMETHOD.
+  METHOD stat.
+    r = mode.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA ref TYPE REF TO lcl_sub.
+  ref = NEW #( ).
+  ASSERT ref->on( ) = 1.
+  ASSERT ref->off( ) = 0.
+  ASSERT ref->on( 5 ) = 5.
+  ASSERT lcl_sub=>stat( ) = 1.`);
+  });
+
+  it("super->constructor( ) in a class without a superclass does nothing", async () => {
+    await execute(`
+CLASS lcl_root DEFINITION.
+  PUBLIC SECTION.
+    DATA mv TYPE i.
+    METHODS constructor.
+ENDCLASS.
+CLASS lcl_root IMPLEMENTATION.
+  METHOD constructor.
+    super->constructor( ).
+    mv = 1.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA ref TYPE REF TO lcl_root.
+  ref = NEW #( ).
+  ASSERT ref->mv = 1.`);
+  });
+
+  it("super->constructor( ) in a class without a superclass, called from its subclass", async () => {
+    await execute(`
+CLASS lcl_root DEFINITION.
+  PUBLIC SECTION.
+    DATA mv TYPE i.
+    METHODS constructor.
+ENDCLASS.
+CLASS lcl_root IMPLEMENTATION.
+  METHOD constructor.
+    super->constructor( ).
+    mv = mv + 1.
+  ENDMETHOD.
+ENDCLASS.
+
+CLASS lcl_sub DEFINITION INHERITING FROM lcl_root.
+  PUBLIC SECTION.
+    METHODS constructor.
+ENDCLASS.
+CLASS lcl_sub IMPLEMENTATION.
+  METHOD constructor.
+    super->constructor( ).
+    mv = mv + 10.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA ref TYPE REF TO lcl_sub.
+  ref = NEW #( ).
+  ASSERT ref->mv = 11.`);
+  });
+
+  it("super->constructor( ) in a global class without a superclass", async () => {
+    const clas = `CLASS zcl_root_super DEFINITION PUBLIC FINAL CREATE PUBLIC.
+  PUBLIC SECTION.
+    DATA mv TYPE i.
+    METHODS constructor.
+ENDCLASS.
+CLASS zcl_root_super IMPLEMENTATION.
+  METHOD constructor.
+    super->constructor( ).
+    mv = 1.
+  ENDMETHOD.
+ENDCLASS.`;
+    const result = await compileFiles([{filename: "zcl_root_super.clas.abap", contents: clas}]);
+    const js = result.objects[0].chunk.getCode()
+      + "\nconst ref = await (new zcl_root_super()).constructor_();\nreturn ref.mv.get();";
+    const f = new AsyncFunction("abap", js);
+    expect(await f(abap)).to.equal(1);
   });
 
 });

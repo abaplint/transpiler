@@ -2,7 +2,7 @@ import {throwError} from "../throw_error";
 import {Float, Integer, Integer8} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
-import {parse} from "./_parse";
+import {parseOperand} from "./_parse";
 import {asFloat, int8Value, int8ZeroDivisor, isFloatWithInteger8} from "./_float_integer8";
 import {packedCalculation} from "./_packed";
 import {checkDivisor, isPackedCalculation, packedDecimals, packedResult, toDecimal} from "./_decfloat";
@@ -40,8 +40,8 @@ export function mod(left: INumeric | ICharacter | string | Integer8 | number, ri
     return new Integer8().set(val);
   }
 
-  const l = parse(left);
-  const r = parse(right);
+  const l = parseOperand(left);
+  const r = parseOperand(right);
   if (r === 0) {
     if (l === 0) {
       return new Integer().set(0);
@@ -65,5 +65,6 @@ export function mod(left: INumeric | ICharacter | string | Integer8 | number, ri
   if (left instanceof Float || right instanceof Float) {
     return new Float().set(val);
   }
-  return new Integer().set(val);
+  // not checked against the range of i, the remainder of a large p divisor is not an i
+  return Integer.arithmeticResult(val);
 }

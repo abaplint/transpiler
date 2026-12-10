@@ -9,21 +9,21 @@ import {UniqueIdentifier} from "../unique_identifier";
 export class MethodSourceTranspiler implements IExpressionTranspiler {
   private prepend: string;
   private readonly privatePrefix: boolean;
-  private readonly staticConstructorCall: boolean;
+  private readonly isCall: boolean;
 
-  /** @param staticConstructorCall set to false when building a reference to the method instead of calling it,
-   *                               eg. SET HANDLER, where the dynamic method is the one to be registered */
-  public constructor(prepend?: string, privatePrefix = false, staticConstructorCall = true) {
+  /** @param isCall set to false when building a reference to the method instead of calling it,
+   *                eg. SET HANDLER, where the reference is not dereferenced until the event is raised */
+  public constructor(prepend?: string, privatePrefix = false, isCall = true) {
     this.prepend = (prepend || "") + "await ";
     this.privatePrefix = privatePrefix;
-    this.staticConstructorCall = staticConstructorCall;
+    this.isCall = isCall;
   }
 
   /** (name)=>: the class of a dynamic static call, a local class of the program first, as CREATE OBJECT ... TYPE (name),
    *  then a global class. name is the JS code of the name. Returns the JS name of a variable holding the class */
   private dynamicClass(name: string, ret: Chunk, traversal: Traversal): string {
     const id = UniqueIdentifier.get();
-    ret.appendString(`const ${id} = abap.Classes["${traversal.buildPrefix()}" + ${name}.trimEnd()] ?? abap.Classes[${name}.trimEnd()];\n`);
+    ret.appendString(`const ${id} = abap.dynamicClassLookup("${traversal.buildPrefix()}", ${name});\n`);
     return id;
   }
 
@@ -31,7 +31,6 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
     const ret = new Chunk();
     const children = node.getChildren();
     let call: string = "";
-    let bindConstructorCall = false;
 
     for (let i = 0; i < children.length; i++) {
       const child = children[i];
@@ -49,7 +48,8 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
           call = this.dynamicClass(t, ret, traversal);
           ret.appendString(`if (${call} === undefined) { if (${illegalClass} === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_CLASS not found"; } else {throw new ${illegalClass}(); } }\n`);
         } else if (second.get() instanceof Expressions.Constant) {
-          call = this.dynamicClass(second.getFirstToken().getStr(), ret, traversal);
+          // the constant as a value, a backslash in an absolute type name, '\CLASS=ZCL_FOO', is escaped
+          call = this.dynamicClass(traversal.traverse(second).getCode() + ".get()", ret, traversal);
           ret.appendString(`if (${call} === undefined) { if (${illegalClass} === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_CLASS not found"; } else {throw new ${illegalClass}(); } }\n`);
 
           const name = children[i + 2];
@@ -94,18 +94,7 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
         const nameToken = child.getFirstToken();
         const scope = traversal.findCurrentScopeByToken(nameToken);
         const m = traversal.findMethodReference(nameToken, scope);
-        // "me->name( )" has the same semantics as the unqualified "name( )"
-        const viaMe = i === 2 && children.length === 3 && Traversal.isMe(children[0]);
-        if (this.staticConstructorCall && (i === 0 || viaMe)) {
-          const prefix = traversal.constructorPrototypePrefix(nameToken, m?.def);
-          if (prefix !== undefined) {
-            this.prepend += prefix;
-            call = ""; // discard the "this.me.get()." built for the viaMe case
-            bindConstructorCall = true;
-          } else if (i === 0) {
-            this.prepend += "this.";
-          }
-        } else if (i === 0) {
+        if (i === 0) {
           this.prepend += "this.";
         }
         if (m) {
@@ -117,11 +106,17 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
       } else if (child.concatTokens() === "=>") {
         call += ".";
       } else if (child.concatTokens() === "->") {
-        if (ret.getCode() !== "super") {
+        if (nextChild.get() instanceof Expressions.Dynamic) {
+          // abap.dynamicCallLookup() raises CX_SY_REF_IS_INITIAL for an initial reference
           call += ".get()";
-        }
-        if (!(nextChild.get() instanceof Expressions.Dynamic)) {
-          call += ".";
+        } else if (this.isCall === false
+            || call === "super"
+            || Traversal.isMe(children[i - 1])) {
+          // SET HANDLER only registers the method without calling it, and "me" or "super" cannot be initial
+          call += ".get().";
+        } else {
+          // a call through an initial reference raises CX_SY_REF_IS_INITIAL
+          call = "(" + call + ".get()" + Traversal.REF_IS_INITIAL + ").";
         }
       } else if (child.get() instanceof Expressions.FieldChain
           || child.get() instanceof Expressions.SourceField) {
@@ -129,15 +124,7 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
         const scope = traversal.findCurrentScopeByToken(nameToken);
         const m = traversal.findMethodReference(nameToken, scope);
         if (i === 0 && m) {
-          const prefix = this.staticConstructorCall
-            ? traversal.constructorPrototypePrefix(nameToken, m.def)
-            : undefined;
-          if (prefix !== undefined) {
-            this.prepend += prefix;
-            bindConstructorCall = true;
-          } else {
-            this.prepend += "this.";
-          }
+          this.prepend += "this.";
           if (this.privatePrefix && m.def.getVisibility() === Visibility.Private
               && m.def.isStatic() === false) { // todo: this is probably wrong?
             this.prepend += "#";
@@ -154,10 +141,6 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
       } else {
         ret.appendString("MethodSourceTranspiler-" + child.get().constructor.name + "-todo");
       }
-    }
-
-    if (bindConstructorCall) {
-      call += ".bind(this)";
     }
 
     ret.appendString(this.prepend);

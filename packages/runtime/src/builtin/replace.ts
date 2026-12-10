@@ -34,13 +34,39 @@ function substitute(val: string, search: RegExp, wi: string, literal: boolean): 
   return literal ? val.replace(search, () => wi) : val.replace(search, ABAPRegExp.convertReplacement(wi));
 }
 
+/** the replacement of one match, a JavaScript replacement pattern with $$, $&, $n, $` and $',
+ *  args are the arguments String.prototype.replace gives a replacer function */
+function expand(template: string, args: any[]): string {
+  const hasNamedGroups = typeof args[args.length - 1] === "object";
+  const whole: string = args[args.length - (hasNamedGroups ? 2 : 1)];
+  const offset: number = args[args.length - (hasNamedGroups ? 3 : 2)];
+  const match: string = args[0];
+  const groups: (string | undefined)[] = args.slice(1, args.length - (hasNamedGroups ? 3 : 2));
+  return template.replace(/\$(\$|&|`|'|\d{1,2})/g, (all: string, token: string) => {
+    if (token === "$") {
+      return "$";
+    } else if (token === "&") {
+      return match;
+    } else if (token === "`") {
+      return whole.substring(0, offset);
+    } else if (token === "'") {
+      return whole.substring(offset + match.length);
+    }
+    const group = parseInt(token, 10);
+    if (group >= 1 && group <= groups.length) {
+      return groups[group - 1] ?? "";
+    }
+    return all;
+  });
+}
+
 export function replace(input: IReplaceInput) {
   const source = dereference(input.val)!;
   const withSource = dereference(input.with);
   const subSource = dereference(input.sub);
   const regexInput = dereference(input.pcre || input.regex);
 
-  let val: string | undefined = undefined;
+  let val: string | undefined;
   if (typeof source === "string") {
     val = source;
   } else if (source instanceof Character) {
@@ -95,6 +121,23 @@ export function replace(input: IReplaceInput) {
       sub = new RegExp(sub, "g");
     }
     val = substitute(val, sub, wi, regexInput === undefined);
+  } else if (input.occ && sub && wi !== undefined) {
+    // occ > 0 is the occ-th occurrence, occ < 0 counted from the end, no such occurrence leaves the value as it is
+    const occ = position(input.occ)!;
+    const search = typeof sub === "string" ? new RegExp(sub, "g") : new RegExp(sub.source, sub.flags.includes("g") ? sub.flags : sub.flags + "g");
+    const count = Array.from(val.matchAll(search)).length;
+    const target = occ > 0 ? occ - 1 : count + occ;
+    if (target >= 0 && target < count) {
+      const template = regexInput === undefined ? undefined : ABAPRegExp.convertReplacement(wi);
+      let index = 0;
+      val = val.replace(search, (...args: any[]) => {
+        const match: string = args[0];
+        if (index++ !== target) {
+          return match;
+        }
+        return template === undefined ? wi! : expand(template, args);
+      });
+    }
   }
 
   return new String().set(val);

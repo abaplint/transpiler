@@ -95,6 +95,16 @@ export function createData(target: DataReference | FieldSymbol, options?: ICreat
         throw new Error("CreateData, kernel class missing");
       }
       clas.anonymous({name: options.name.trimEnd(), dref: target});
+    } else if (name === "SYST") {
+      // the DDIC structure behind sy, the runtime defines it as abap.builtin.sy: a new data object
+      // of that type, initial like any other CREATE DATA
+      const fields: {[key: string]: any} = {};
+      for (const [key, value] of Object.entries(abap.builtin.sy.get())) {
+        fields[key] = (value as any).clone();
+      }
+      const syst = new Structure(fields, "SYST", "SYST");
+      syst.clear();
+      target.assign(syst);
     } else if (name === "ABAP_BOOL") {
 // ABAP_BOOL is special, its not part of the type pool, its built-into abaplint
       target.assign(new Character(1, {qualifiedName: "ABAP_BOOL", ddicName: "ABAP_BOOL"}));

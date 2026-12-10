@@ -91,7 +91,7 @@ export function gt(
     return gtStructures(left as Structure, right);
   }
 
-  let l: number | string | undefined = undefined;
+  let l: number | string | undefined;
   if (typeof left === "number" || typeof left === "string") {
     l = left;
   } else if (left instanceof Float || left instanceof DecFloat34) {
@@ -100,7 +100,7 @@ export function gt(
     l = left.get();
   }
 
-  let r: number | string | undefined = undefined;
+  let r: number | string | undefined;
   if (typeof right === "number" || typeof right === "string") {
     r = right;
   } else if (right instanceof Float || right instanceof DecFloat34) {
@@ -147,7 +147,7 @@ function gt_with_hex(
 function get_hex_from_parameter(
   comparison_part: number | string | ICharacter | INumeric | ABAPObject | Structure | Table | Integer8): string {
 // todo: optimize?
-  let hex_from_parameter = "";
+  let hex_from_parameter: string;
 
   switch (typeof comparison_part) {
     case "number":

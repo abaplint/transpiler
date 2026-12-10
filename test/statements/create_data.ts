@@ -595,4 +595,28 @@ WRITE 'ok'.`;
     await f(abap);
     expect(abap.console.get()).to.equal("ok");
   });
+
+  it("CREATE DATA, TYPE (name) SYST, the structure of sy, initial", async () => {
+    const code = `
+DATA ref TYPE REF TO data.
+FIELD-SYMBOLS <syst> TYPE any.
+FIELD-SYMBOLS <comp> TYPE any.
+CREATE DATA ref TYPE ('SYST').
+ASSIGN ref->* TO <syst>.
+ASSIGN COMPONENT 'DATUM' OF STRUCTURE <syst> TO <comp>.
+ASSERT sy-subrc = 0.
+ASSERT <comp> IS INITIAL.
+ASSIGN COMPONENT 'ABCDE' OF STRUCTURE <syst> TO <comp>.
+ASSERT sy-subrc = 0.
+ASSERT <comp> IS INITIAL.
+ASSERT sy-abcde = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.
+CREATE DATA ref TYPE (\`syst\`).
+ASSIGN ref->* TO <syst>.
+ASSIGN COMPONENT 'SUBRC' OF STRUCTURE <syst> TO <comp>.
+ASSERT sy-subrc = 0.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });

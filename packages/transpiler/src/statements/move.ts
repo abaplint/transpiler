@@ -11,6 +11,11 @@ export class MoveTranspiler implements IStatementTranspiler {
   public transpile(node: abaplint.Nodes.StatementNode, traversal: Traversal): Chunk {
     const sourceExpression = node.findDirectExpression(abaplint.Expressions.Source);
 
+    // %_name_%_app_%-text is the label of a field on the selection screen: there is no screen here
+    if (/^%_.*_%_app_%/i.test(node.concatTokens())) {
+      return new Chunk().append("/* selection screen text */", node, traversal);
+    }
+
     const targets: Chunk[] = [];
     const targetExpressions = node.findDirectExpressions(abaplint.Expressions.Target);
     for (const t of targetExpressions) {
@@ -94,18 +99,42 @@ export class MoveTranspiler implements IStatementTranspiler {
           .appendChunk(source)
           .append("));", node.getLastToken(), traversal);
         break;
-      default:
+      default: {
+        // the target nearest the source receives the value of a functional method: a conversion
+        // failing there is a runtime error, see abap.setMethodResult
+        let methodResult = second === "=" && MoveTranspiler.isMethodResult(sourceExpression);
         for (const target of targets.reverse()) {
-          ret.appendChunk(target)
-            .appendString(".set(")
-            .appendChunk(source)
-            .append(");", node.getLastToken(), traversal);
+          if (methodResult) {
+            ret.appendString("abap.setMethodResult(")
+              .appendChunk(target)
+              .appendString(", ")
+              .appendChunk(source)
+              .append(");", node.getLastToken(), traversal);
+            methodResult = false;
+          } else {
+            ret.appendChunk(target)
+              .appendString(".set(")
+              .appendChunk(source)
+              .append(");", node.getLastToken(), traversal);
+          }
           source = target;
         }
         break;
+      }
     }
 
     return ret;
+  }
+
+  /** the source is a functional method call alone, eg. "meth( )" or "lo->get( )->meth( )", not an
+   *  attribute behind a call, "lo->get( )->attr", nor an operand, "meth( ) + 1", nor "NEW lcl( )" */
+  public static isMethodResult(source: abaplint.Nodes.ExpressionNode | undefined): boolean {
+    const children = source?.getChildren() || [];
+    if (children.length !== 1 || !(children[0].get() instanceof abaplint.Expressions.MethodCallChain)) {
+      return false;
+    }
+    const chain = children[0] as abaplint.Nodes.ExpressionNode;
+    return chain.getLastChild()?.get() instanceof abaplint.Expressions.MethodCall;
   }
 
   // "target = CORRESPONDING #( ... )" with a generic target, eg. "CHANGING ct TYPE STANDARD TABLE",
