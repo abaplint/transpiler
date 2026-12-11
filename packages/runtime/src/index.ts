@@ -116,6 +116,14 @@ export class ABAP {
     builtin.sy.get().subrc.set(0);
     builtin.sy.get().tabix.set(0);
     builtin.sy.get().index.set(0);
+    this.beginDialogStep();
+  }
+
+  /** Sets sy-datum, sy-uzeit, sy-datlo and sy-timlo to the current time, as a system does at
+   *  the start of each dialog step. A long-lived host (a server, a browser page) calls this
+   *  before each unit of work, eg. each request, else the fields keep the time of construction
+   *  or of the last GET TIME. Within the step the fields stay fixed until GET TIME runs. */
+  public beginDialogStep(): void {
     this.statements.getTime({sy: builtin.sy});
   }
 }
