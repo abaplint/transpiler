@@ -29,3 +29,9 @@ export function throwError(name: string, extra?: ExtraCX): never {
 export function throwRefIsInitial(): never {
   throwError("CX_SY_REF_IS_INITIAL");
 }
+
+/** a write-protected data object, derived from an IMPORTING parameter passed by reference,
+ *  is passed as a CHANGING actual */
+export async function throwReadOnlyActual(): Promise<never> {
+  return throwErrorWithParameters("CX_SY_DYN_CALL_ILLEGAL_TYPE");
+}

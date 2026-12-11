@@ -16,6 +16,8 @@ type PointerType = INumeric | Table | ICharacter | ABAPObject | undefined | Stru
 export class FieldSymbol  {
   private pointer: PointerType;
   private casting: boolean;
+  // derived from an IMPORTING parameter passed by reference, the kernel refuses a write through it
+  private readOnly = false;
   private readonly type: PointerType;
 
   public constructor(type?: PointerType) {
@@ -37,8 +39,14 @@ export class FieldSymbol  {
     return this.type instanceof ABAPObject ? this.type.getRTTIName() : undefined;
   }
 
-  public assign(pointer: PointerType) {
+  public assign(pointer: PointerType, readOnly?: boolean) {
     this.pointer = pointer;
+    this.readOnly = readOnly === true;
+  }
+
+  /** the field symbol points to a write-protected data object, see assign */
+  public isReadOnly(): boolean {
+    return this.readOnly;
   }
 
   public getType() {
@@ -51,6 +59,7 @@ export class FieldSymbol  {
 
   public unassign(): void {
     this.pointer = undefined;
+    this.readOnly = false;
   }
 
   public isAssigned(): boolean {
@@ -71,7 +80,7 @@ export class FieldSymbol  {
 
   public dereference() {
     if (this.pointer instanceof DataReference) {
-      return this.pointer.getPointer();
+      return this.pointer.dereference();
     } else {
       return this.pointer;
     }
@@ -80,6 +89,9 @@ export class FieldSymbol  {
 ///////////////
 
   public clear() {
+    if (this.readOnly) {
+      throw new Error("MOVE_TO_LIT_NOTALLOWED_NODATA");
+    }
     return this.pointer?.clear();
   }
 
@@ -127,6 +139,9 @@ export class FieldSymbol  {
   }
 
   public set(value: any) {
+    if (this.readOnly) {
+      throw new Error("MOVE_TO_LIT_NOTALLOWED_NODATA");
+    }
     const casted = this.castToStructure();
     if (casted !== undefined) {
       casted.set(value);

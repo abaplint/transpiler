@@ -107,6 +107,10 @@ export class MethodImplementationTranspiler implements IStatementTranspiler {
           // note: it might be nessesary to do a type conversion, eg char is passed to xstring parameter
           after += "if (" + unique + " && " + unique + "." + varName + ") {" + varPrefixed + ".set(" + unique + "." + varName + ");}\n";
         } else {
+          if (identifier.getMeta().includes(abaplint.IdentifierMeta.MethodChanging)) {
+            // a write-protected actual, derived from an IMPORTING parameter passed by reference
+            after += "if (" + unique + "?." + varName + "?.isReadOnly?.() === true) { await abap.throwReadOnlyActual(); }\n";
+          }
           after += traversal.declare(identifier) + "\n";
           after += "if (" + unique + " && " + unique + "." + varName + ") {" + varPrefixed + " = " + unique + "." + varName + ";}\n";
         }
