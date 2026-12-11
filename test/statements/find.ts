@@ -1013,6 +1013,33 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("0\n4\n0\n4\n0\n4\n0");
   });
 
+  it("FIND REGEX, regex object of a class renamed by a minifier", async () => {
+    const code = `
+CLASS cl_abap_regex DEFINITION.
+  PUBLIC SECTION.
+    DATA mv_pattern TYPE string.
+    DATA mv_ignore_case TYPE abap_bool.
+ENDCLASS.
+
+CLASS cl_abap_regex IMPLEMENTATION.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA regex TYPE REF TO cl_abap_regex.
+  CREATE OBJECT regex.
+  regex->mv_pattern = 'B+'.
+  regex->mv_ignore_case = abap_true.
+  FIND REGEX regex IN 'abbc'.
+  WRITE / sy-subrc.`;
+    const js = await run(code);
+    // a bundler that minifies identifiers renames the JavaScript class, the ABAP name stays in INTERNAL_NAME
+    const mangled = js.replace(/\bcl_abap_regex\b/g, "a1");
+    expect(mangled).to.not.include("cl_abap_regex");
+    const f = new AsyncFunction("abap", mangled);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0");
+  });
+
   it("FIND IN SECTION OFFSET ... LENGTH ... OF, byte mode", async () => {
     const code = `
       CONSTANTS lc_hmm TYPE x LENGTH 2 VALUE '7801'.
