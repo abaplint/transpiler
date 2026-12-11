@@ -18,6 +18,8 @@ export class DataReference  {
   private readonly type: PointerType;
   // REF TO data / REF TO any: the transpiler supplies a Character(4) as the type, this tells the two apart
   private readonly generic: boolean;
+  // set while a LOOP ... REFERENCE INTO this reference runs, the row it is to point at
+  private loopRow: {row: unknown} | undefined = undefined;
 
   public constructor(type: PointerType, extra?: {generic?: boolean}) {
     this.pointer = undefined;
@@ -52,12 +54,30 @@ export class DataReference  {
     }
   }
 
+  /** the reference of a running LOOP ... REFERENCE INTO cannot be written */
+  private checkLoop(pointer?: PointerType) {
+    if (this.loopRow !== undefined && (pointer === undefined || pointer !== this.loopRow.row)) {
+      throw new Error("MOVE_TO_LOOP_REF");
+    }
+  }
+
+  /** LOOP ... REFERENCE INTO registers the reference with the row it hands out, undefined releases it */
+  public setLoopRow(loopRow: {row: unknown} | undefined): void {
+    this.loopRow = loopRow;
+  }
+
+  public getLoopRow(): {row: unknown} | undefined {
+    return this.loopRow;
+  }
+
   public assign(pointer: PointerType) {
+    this.checkLoop(pointer);
     this.pointer = pointer;
     return this;
   }
 
   public unassign(): void {
+    this.checkLoop();
     this.pointer = undefined;
   }
 
@@ -97,6 +117,7 @@ export class DataReference  {
   public set(value: any) {
     if (value instanceof DataReference) {
       this.checkMove(value);
+      this.checkLoop();
       this.pointer = value.getPointer();
       return this;
     } else if (value instanceof FieldSymbol) {
@@ -104,6 +125,7 @@ export class DataReference  {
         throw new Error("GETWA_NOT_ASSIGNED");
       } else if (value.getPointer() instanceof DataReference) {
         this.checkMove(value.getPointer());
+        this.checkLoop();
         this.pointer = value.getPointer().getPointer();
         return this;
       } else {
