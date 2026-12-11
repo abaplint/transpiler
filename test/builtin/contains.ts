@@ -67,4 +67,60 @@ ASSERT lv_bool = abap_false.`;
     await f(abap);
   });
 
+  it("pcre, true", async () => {
+    const code = `
+    DATA val TYPE abap_bool.
+    val = boolc( contains( val = 'abcdef' pcre = '^abc' ) ).
+    ASSERT val = abap_true.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, false", async () => {
+    const code = `
+    DATA val TYPE abap_bool.
+    val = boolc( contains( val = 'xabc' pcre = '^abc' ) ).
+    ASSERT val = abap_false.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, lookahead", async () => {
+    const code = `
+    ASSERT contains( val = 'foobar' pcre = 'foo(?=bar)' ).
+    ASSERT NOT contains( val = 'foobaz' pcre = 'foo(?=bar)' ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, unicode property", async () => {
+    const code = `
+    ASSERT contains( val = 'abC' pcre = '\\p{Lu}' ).
+    ASSERT NOT contains( val = 'abc' pcre = '\\p{Lu}' ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, occ", async () => {
+    const code = `
+    ASSERT contains( val = 'a1b2' pcre = '\\d' occ = 2 ).
+    ASSERT NOT contains( val = 'a1b2' pcre = '\\d' occ = 3 ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, case insensitive", async () => {
+    const code = `
+    ASSERT contains( val = 'ABC' pcre = 'abc' case = abap_false ).
+    ASSERT NOT contains( val = 'ABC' pcre = 'abc' ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });
