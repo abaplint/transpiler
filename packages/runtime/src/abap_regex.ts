@@ -102,6 +102,176 @@ export class ABAPRegExp {
     return ret;
   }
 
+  /** JavaScript has no possessive quantifiers (a++, a*+, a?+, a{2,}+) and no atomic groups ((?>…)). Both are
+   * rewritten with the usual emulation: a lookahead never gives back what it matched, so (?=(X))\N matches X
+   * atomically. The inserted capturing groups shift the numbers of the groups after them; back references in
+   * the pattern are renumbered, but submatches reported to the caller would be shifted, so this is only used
+   * where no submatches are reported. A pattern without these constructs, or one that is not understood,
+   * is returned unchanged. */
+  public static emulatePossessive(pattern: string): string {
+    type Token = {kind: "atom" | "open" | "close" | "quant" | "backref" | "other", text: string,
+      capturing?: boolean, atomic?: boolean, possessive?: boolean, open?: number, group?: number};
+    const p = pattern;
+    const tokens: Token[] = [];
+    const openGroups: number[] = [];
+    let i = 0;
+    while (i < p.length) {
+      const c = p[i];
+      if (c === "\\") {
+        const n = p[i + 1];
+        if (n === undefined || n === "Q" || n === "g") {
+          return pattern;
+        }
+        let j = i + 2;
+        if (/[1-9]/.test(n)) {
+          while (j < p.length && /[0-9]/.test(p[j])) {
+            j++;
+          }
+          tokens.push({kind: "backref", text: p.substring(i, j), group: parseInt(p.substring(i + 1, j), 10)});
+          i = j;
+          continue;
+        }
+        if ("pPxk".includes(n) && (p[j] === "{" || p[j] === "<")) {
+          const end = p.indexOf(p[j] === "{" ? "}" : ">", j);
+          if (end === -1) {
+            return pattern;
+          }
+          j = end + 1;
+        }
+        tokens.push({kind: "atom", text: p.substring(i, j)});
+        i = j;
+      } else if (c === "[") {
+        let j = i + 1;
+        if (p[j] === "^") {
+          j++;
+        }
+        if (p[j] === "]") {
+          j++;
+        }
+        while (j < p.length && p[j] !== "]") {
+          if (p[j] === "\\") {
+            j += 2;
+          } else if (p[j] === "[" && p[j + 1] === ":" && p.indexOf(":]", j + 2) !== -1) {
+            j = p.indexOf(":]", j + 2) + 2;
+          } else {
+            j++;
+          }
+        }
+        if (j >= p.length) {
+          return pattern;
+        }
+        tokens.push({kind: "atom", text: p.substring(i, j + 1)});
+        i = j + 1;
+      } else if (c === "(") {
+        let j = i + 1;
+        let capturing = true;
+        let atomic = false;
+        if (p[j] === "?") {
+          capturing = false;
+          if (p[j + 1] === ">") {
+            atomic = true;
+            j += 2;
+          } else if (p[j + 1] === ":" || p[j + 1] === "=" || p[j + 1] === "!") {
+            j += 2;
+          } else if (p[j + 1] === "<" && (p[j + 2] === "=" || p[j + 2] === "!")) {
+            j += 3;
+          } else if (p[j + 1] === "<" && /[A-Za-z_]/.test(p[j + 2] ?? "") && p.indexOf(">", j) !== -1) {
+            capturing = true;
+            j = p.indexOf(">", j) + 1;
+          } else {
+            return pattern; // inline options, conditionals, comments, ...
+          }
+        } else if (p[j] === "*") {
+          return pattern; // backtracking control verbs
+        }
+        openGroups.push(tokens.length);
+        tokens.push({kind: "open", text: p.substring(i, j), capturing, atomic});
+        i = j;
+      } else if (c === ")") {
+        const open = openGroups.pop();
+        if (open === undefined) {
+          return pattern;
+        }
+        tokens.push({kind: "close", text: ")", open});
+        i++;
+      } else if (c === "*" || c === "+" || c === "?" || (c === "{" && /^\{\d+(,\d*)?\}/.test(p.substring(i)))) {
+        const end = c === "{" ? p.indexOf("}", i) + 1 : i + 1;
+        const previous = tokens[tokens.length - 1];
+        if (previous === undefined || ["open", "quant", "other"].includes(previous.kind)) {
+          return pattern;
+        }
+        const possessive = p[end] === "+";
+        const lazy = p[end] === "?";
+        tokens.push({kind: "quant", text: p.substring(i, lazy ? end + 1 : end), possessive});
+        i = possessive || lazy ? end + 1 : end;
+      } else if (c === "|" || c === "^" || c === "$") {
+        tokens.push({kind: "other", text: c});
+        i++;
+      } else {
+        tokens.push({kind: "atom", text: c});
+        i++;
+      }
+    }
+    if (openGroups.length > 0 || tokens.some(t => t.possessive === true || t.atomic === true) === false) {
+      return pattern;
+    }
+
+    // a possessive quantifier makes the atom before it atomic, together with the quantifier
+    const wrapStarts = new Set<number>();
+    for (let t = 0; t < tokens.length; t++) {
+      if (tokens[t].possessive === true) {
+        const previous = tokens[t - 1];
+        wrapStarts.add(previous.kind === "close" ? previous.open! : t - 1);
+      }
+    }
+
+    const groupNumbers = new Map<number, number>(); // original group number -> number in the result
+    const atomicNumbers = new Map<number, number>(); // token index of the opening "(?>" -> inserted group
+    const wrapNumbers: number[] = []; // inserted groups of possessive quantifiers, innermost last
+    let original = 0;
+    let count = 0;
+    const out: (string | Token)[] = [];
+    for (let t = 0; t < tokens.length; t++) {
+      const token = tokens[t];
+      if (wrapStarts.has(t)) {
+        wrapNumbers.push(++count);
+        out.push("(?=(");
+      }
+      if (token.kind === "open" && token.atomic === true) {
+        atomicNumbers.set(t, ++count);
+        out.push("(?=(");
+      } else if (token.kind === "open") {
+        if (token.capturing === true) {
+          groupNumbers.set(++original, ++count);
+        }
+        out.push(token.text);
+      } else if (token.kind === "close" && tokens[token.open!].atomic === true) {
+        out.push("))(?:\\" + atomicNumbers.get(token.open!) + ")");
+      } else if (token.kind === "backref") {
+        out.push(token);
+      } else {
+        out.push(token.text);
+      }
+      if (token.possessive === true) {
+        out.push("))(?:\\" + wrapNumbers.pop() + ")");
+      }
+    }
+
+    let ret = "";
+    for (const o of out) {
+      if (typeof o === "string") {
+        ret += o;
+      } else {
+        const renumbered = groupNumbers.get(o.group!);
+        if (renumbered === undefined) {
+          return pattern;
+        }
+        ret += "\\" + renumbered;
+      }
+    }
+    return ret;
+  }
+
   /** A JavaScript regular expression for an ABAP pattern; Unicode properties like \p{L} need the u flag */
   public static create(pattern: string, flags: string): RegExp {
     return new RegExp(pattern, /\\[pP]\{/.test(pattern) ? flags + "u" : flags);
