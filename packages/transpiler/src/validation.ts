@@ -1,4 +1,4 @@
-import {Issue, IRegistry, Config, IConfig, Version, SyntaxLogic, BasicTypes, ABAPObject, ISpaghettiScope, Statements} from "@abaplint/core";
+import {Issue, IRegistry, Config, IConfig, Version, SyntaxLogic, BasicTypes, ABAPObject, ISpaghettiScope, Statements, Objects} from "@abaplint/core";
 import {ITranspilerOptions, UnknownTypesEnum} from "./types";
 
 const defaultAllowedObjectTypes = [
@@ -177,7 +177,40 @@ export class Validation {
     const conf = new Config(JSON.stringify(config));
     reg.setConfig(conf);
     const issues = reg.findIssues();
-    return issues.filter(i => i.getKey() !== "ambiguous_statement" || this.isUnambiguous(reg, i) === false);
+    return issues
+      .filter(i => i.getKey() !== "ambiguous_statement" || this.isUnambiguous(reg, i) === false)
+      .filter(i => this.isUnknownSuperClass(reg, i) === false);
+  }
+
+  /** Returns the super class that is not known, directly or further up, if the global class inherits from one */
+  public static findUnknownSuperClass(reg: IRegistry, obj: Objects.Class): string | undefined {
+    const seen = new Set<string>();
+    let sup = obj.getClassDefinition()?.superClassName;
+    while (sup !== undefined && seen.has(sup.toUpperCase()) === false) {
+      seen.add(sup.toUpperCase());
+      const found = reg.getObject("CLAS", sup);
+      if (!(found instanceof Objects.Class)) {
+        return sup;
+      }
+      sup = found.getClassDefinition()?.superClassName;
+    }
+    return undefined;
+  }
+
+  /** with unknownTypes = runtimeError a global class with a super class that is not known is transpiled
+   * to a class that fails when it is used, see HandleABAP, so the syntax error abaplint reports for it is dropped */
+  private isUnknownSuperClass(reg: IRegistry, issue: Issue): boolean {
+    if (this.options?.unknownTypes !== UnknownTypesEnum.runtimeError || issue.getKey() !== "check_syntax") {
+      return false;
+    }
+    const match = issue.getMessage().match(/^Super class "(.+)" not found or contains errors$/);
+    const file = reg.getFileByName(issue.getFilename());
+    const obj = file ? reg.findObjectForFile(file) : undefined;
+    if (match === null || !(obj instanceof Objects.Class)
+        || obj.getClassDefinition()?.superClassName?.toUpperCase() !== match[1].toUpperCase()) {
+      return false;
+    }
+    return Validation.findUnknownSuperClass(reg, obj) !== undefined;
   }
 
   /** DELETE name., DELETE name FROM x., MODIFY name. and MODIFY name FROM x. read two ways, so abaplint calls them
