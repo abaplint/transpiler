@@ -10,6 +10,11 @@ import {roundHalfAwayFromZero} from "./integer";
 
 const digits = new RegExp(/^\s*-?\+?\d*\.?\d*(?:E[+-]?\d+)? *$/i);
 
+/** text that a move converts to p, see set( ): blanks are 0 */
+export function isPackedText(value: string): boolean {
+  return value.trim().length === 0 || digits.test(value);
+}
+
 // the largest scaled value per length
 const MAXIMUM = new Map<number, bigint>();
 
