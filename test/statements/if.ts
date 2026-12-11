@@ -232,4 +232,55 @@ ENDIF.`;
     expect(abap.console.get()).to.equal("fewer rows is smaller\nfirst different row decides\nsame");
   });
 
+  it("EQUIV, truth table", async () => {
+    const code = `
+DATA a TYPE i.
+DATA b TYPE i.
+DO 2 TIMES.
+  a = sy-index - 1.
+  DO 2 TIMES.
+    b = sy-index - 1.
+    IF a = 1 EQUIV b = 1.
+      WRITE / |{ a }{ b }: true|.
+    ELSE.
+      WRITE / |{ a }{ b }: false|.
+    ENDIF.
+  ENDDO.
+ENDDO.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("00: true\n01: false\n10: false\n11: true");
+  });
+
+  it("EQUIV, lowest precedence: (a AND b) EQUIV (c OR d)", async () => {
+    const code = `
+DATA a TYPE i VALUE 1.
+DATA b TYPE i VALUE 0.
+DATA c TYPE i VALUE 0.
+DATA d TYPE i VALUE 1.
+IF a = 1 AND b = 1 EQUIV c = 1 OR d = 1.
+  WRITE / 'true'.
+ELSE.
+  WRITE / 'false'.
+ENDIF.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("false");
+  });
+
+  it("EQUIV with NOT and in xsdbool( )", async () => {
+    const code = `
+DATA a TYPE i VALUE 1.
+DATA b TYPE i VALUE 2.
+DATA result TYPE abap_bool.
+result = xsdbool( NOT a = 1 EQUIV b = 1 ).
+WRITE / result.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("X");
+  });
+
 });
