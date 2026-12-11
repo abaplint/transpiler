@@ -1,5 +1,7 @@
 import {expect} from "chai";
-import {ITranspilerOptions, UnknownTypesEnum} from "../src/types";
+import * as abaplint from "@abaplint/core";
+import {Transpiler} from "../src";
+import {IFile, ITranspilerOptions, UnknownTypesEnum} from "../src/types";
 import {runSingle} from "./_utils";
 
 const options: ITranspilerOptions = {unknownTypes: UnknownTypesEnum.runtimeError};
@@ -110,6 +112,98 @@ ENDCLASS.`;
     const output = await runSingle(abap, options);
     expect(output).to.include("class lcl");
     expect(output).not.to.include("lif$foo");
+  });
+
+  describe("super class that is not known", () => {
+    const voidSuper: IFile = {filename: "zcl_void_super.clas.abap", contents: `CLASS zcl_void_super DEFINITION PUBLIC INHERITING FROM /iwbep/cl_mgw_push_abs_data CREATE PUBLIC.
+  PUBLIC SECTION.
+    METHODS hello RETURNING VALUE(rv) TYPE string.
+    CLASS-METHODS create RETURNING VALUE(ro) TYPE REF TO zcl_void_super.
+ENDCLASS.
+CLASS zcl_void_super IMPLEMENTATION.
+  METHOD hello.
+    rv = 'hello'.
+  ENDMETHOD.
+  METHOD create.
+    CREATE OBJECT ro.
+  ENDMETHOD.
+ENDCLASS.`};
+    const plain: IFile = {filename: "zcl_plain.clas.abap", contents: `CLASS zcl_plain DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    METHODS run.
+ENDCLASS.
+CLASS zcl_plain IMPLEMENTATION.
+  METHOD run.
+  ENDMETHOD.
+ENDCLASS.`};
+
+    async function transpile(files: IFile[], opt?: ITranspilerOptions) {
+      const reg = new abaplint.Registry().addFiles(files.map(f => new abaplint.MemoryFile(f.filename, f.contents)));
+      return new Transpiler(opt).run(reg);
+    }
+
+    it("is a compile error without the option", async () => {
+      let message = "";
+      try {
+        await transpile([voidSuper, plain]);
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message).to.include(`Super class "/iwbep/cl_mgw_push_abs_data" not found`);
+    });
+
+    it("the class is transpiled, using it fails at runtime", async () => {
+      const output = await transpile([voidSuper, plain], options);
+      const clas = output.objects.find(o => o.filename === "zcl_void_super.clas.mjs")!.chunk.getCode();
+      expect(clas).to.include("class zcl_void_super {");
+      expect(clas).to.include("static INTERNAL_NAME = 'ZCL_VOID_SUPER';");
+      expect(clas).to.include(`  async constructor_(INPUT) {
+    throw new Error("Void type: /IWBEP/CL_MGW_PUSH_ABS_DATA");
+  }`);
+      expect(clas).to.include(`  static async create() {
+    throw new Error("Void type: /IWBEP/CL_MGW_PUSH_ABS_DATA");
+  }`);
+      expect(clas).to.include("abap.Classes['ZCL_VOID_SUPER'] = zcl_void_super;");
+      expect(output.objects.find(o => o.filename === "zcl_plain.clas.mjs")).to.not.equal(undefined);
+    });
+
+    it("the super class is not imported", async () => {
+      const output = await transpile([voidSuper], {...options, addCommonJS: true});
+      const clas = output.objects.find(o => o.filename === "zcl_void_super.clas.mjs")!;
+      expect(clas.requires).to.deep.equal([]);
+      expect(clas.chunk.getCode()).to.not.include("import");
+      expect(clas.chunk.getCode()).to.include("export {zcl_void_super};");
+    });
+
+    it("a class inheriting from it is a stand-in too", async () => {
+      const sub: IFile = {filename: "zcl_sub.clas.abap", contents: `CLASS zcl_sub DEFINITION PUBLIC INHERITING FROM zcl_void_super.
+  PUBLIC SECTION.
+    METHODS hello REDEFINITION.
+ENDCLASS.
+CLASS zcl_sub IMPLEMENTATION.
+  METHOD hello.
+    rv = super->hello( ).
+  ENDMETHOD.
+ENDCLASS.`};
+      const output = await transpile([voidSuper, sub], options);
+      const clas = output.objects.find(o => o.filename === "zcl_sub.clas.mjs")!.chunk.getCode();
+      expect(clas).to.include(`throw new Error("Void type: /IWBEP/CL_MGW_PUSH_ABS_DATA");`);
+    });
+
+    it("its test classes are not in the unit test script", async () => {
+      const testclasses: IFile = {filename: "zcl_void_super.clas.testclasses.abap", contents: `CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+  PRIVATE SECTION.
+    METHODS test FOR TESTING.
+ENDCLASS.
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD test.
+  ENDMETHOD.
+ENDCLASS.`};
+      const output = await transpile([voidSuper, testclasses], options);
+      expect(output.objects.map(o => o.filename)).to.deep.equal(["zcl_void_super.clas.mjs"]);
+      expect(output.unitTestScript).to.not.include("zcl_void_super");
+      expect(output.unitTestScriptOpen).to.not.include("zcl_void_super");
+    });
   });
 
 });
