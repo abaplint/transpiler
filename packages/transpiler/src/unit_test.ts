@@ -275,6 +275,7 @@ ${RUNNER_EXIT}`;
 
     let ret = `/* eslint-disable curly */
 /* eslint-disable max-len */
+import fs from "fs";
 import "./init.mjs";
 
 function getData() {
@@ -300,6 +301,17 @@ function getData() {
 ret += `  return ret;
 }
 
+/** the text of an error for the --json result, an ABAP exception gives the text of IF_MESSAGE~GET_TEXT */
+async function errorText(err) {
+  if (err instanceof Error) return err.message;
+  try {
+    const text = await err.if_message$get_text();
+    return typeof text?.get === "function" ? text.get() : String(text);
+  } catch (e) {
+    return String(err?.constructor?.name ?? err);
+  }
+}
+
 async function run() {
   const args = process.argv.slice(2);
   const skipCritical = args.includes("--skip-critical");
@@ -308,6 +320,16 @@ async function run() {
   const keepGoing = args.includes("--keep-going");
   // --filter <text>: only the test methods whose "OBJECT: localclass->method" contains the text, case insensitive
   const filter = args.includes("--filter") ? (args[args.indexOf("--filter") + 1] || "").toUpperCase() : undefined;
+  // --json <file>: also write the result of every test method to the file, with totals: object, class, method,
+  // status (passed, failed, skipped, or error when a fixture failed), durationMs, fixture and message
+  const jsonFile = args.includes("--json") ? args[args.indexOf("--json") + 1] : undefined;
+  if (args.includes("--json") && (jsonFile === undefined || jsonFile.startsWith("--"))) {
+    throw new Error("--json needs a file name");
+  }
+  const results = [];
+  const record = (st, method, status, extra) => {
+    results.push({object: st.objectName, class: st.localClass, method: method, status: status, ...extra});
+  };
   let failed = 0;
   let ran = 0;
   const fail = (what, err) => {
@@ -316,60 +338,81 @@ async function run() {
     console.log(what + ", FAILED");
     console.log(err);
   };
-  for (const st of getData()) {
-    const methods = filter === undefined ? st.methods : st.methods.filter(m => (st.objectName + ": " + st.localClass + "->" + m.name).toUpperCase().includes(filter));
-    if (filter !== undefined && methods.length === 0) continue;
-    const imported = await import(st.filename);
-    const localClass = imported[st.localClass];
-    try {
-      if (localClass.class_setup) await localClass.class_setup();
-    } catch (err) {
-      fail(st.objectName + ": " + st.localClass + ", class_setup", err);
-      continue;
-    }
-    for (const m of methods) {
-      const prefix = st.objectName + ": running " + st.localClass + "->" + m.name;
-      if (m.skip) {
-        console.log(prefix + ", skipped due to configuration");
-      } else if (skipCritical && st.riskLevel === "CRITICAL") {
-        console.log(prefix + ", skipped due to risk level " + st.riskLevel);
-      } else if (onlyCritical && st.riskLevel !== "CRITICAL") {
-        console.log(prefix + ", skipped due to risk level " + st.riskLevel);
-      } else {
-        ran++;
-        let test = undefined;
-        try {
-          test = await (new localClass()).constructor_();
-          ${callSpecial("setup")}
-          console.log(prefix);
-          await test.FRIENDS_ACCESS_INSTANCE[m.name]();
-        } catch (err) {
-          fail(prefix, err);
-          // the fixture is still torn down, the next test starts from a clean state
+  try {
+    for (const st of getData()) {
+      const methods = filter === undefined ? st.methods : st.methods.filter(m => (st.objectName + ": " + st.localClass + "->" + m.name).toUpperCase().includes(filter));
+      if (filter !== undefined && methods.length === 0) continue;
+      const imported = await import(st.filename);
+      const localClass = imported[st.localClass];
+      try {
+        if (localClass.class_setup) await localClass.class_setup();
+      } catch (err) {
+        const message = await errorText(err);
+        for (const m of methods) record(st, m.name, "error", {fixture: "class_setup", message: message});
+        fail(st.objectName + ": " + st.localClass + ", class_setup", err);
+        continue;
+      }
+      for (const m of methods) {
+        const prefix = st.objectName + ": running " + st.localClass + "->" + m.name;
+        if (m.skip) {
+          console.log(prefix + ", skipped due to configuration");
+          record(st, m.name, "skipped", {message: "skipped due to configuration"});
+        } else if (skipCritical && st.riskLevel === "CRITICAL") {
+          console.log(prefix + ", skipped due to risk level " + st.riskLevel);
+          record(st, m.name, "skipped", {message: "skipped due to risk level " + st.riskLevel});
+        } else if (onlyCritical && st.riskLevel !== "CRITICAL") {
+          console.log(prefix + ", skipped due to risk level " + st.riskLevel);
+          record(st, m.name, "skipped", {message: "skipped due to risk level " + st.riskLevel});
+        } else {
+          ran++;
+          let test = undefined;
+          let fixture = "setup";
+          const start = Date.now();
           try {
-            if (test) {
-              ${callSpecial("teardown")}
+            test = await (new localClass()).constructor_();
+            ${callSpecial("setup")}
+            fixture = undefined;
+            console.log(prefix);
+            await test.FRIENDS_ACCESS_INSTANCE[m.name]();
+          } catch (err) {
+            record(st, m.name, fixture === undefined ? "failed" : "error", {durationMs: Date.now() - start, fixture: fixture, message: await errorText(err)});
+            fail(prefix, err);
+            // the fixture is still torn down, the next test starts from a clean state
+            try {
+              if (test) {
+                ${callSpecial("teardown")}
+              }
+            } catch (err2) {
+              console.log(err2);
             }
-          } catch (err2) {
-            console.log(err2);
+            continue;
           }
-          continue;
-        }
-        try {
-          ${callSpecial("teardown")}
-        } catch (err) {
-          fail(prefix + ", teardown", err);
+          try {
+            ${callSpecial("teardown")}
+            record(st, m.name, "passed", {durationMs: Date.now() - start});
+          } catch (err) {
+            record(st, m.name, "error", {durationMs: Date.now() - start, fixture: "teardown", message: await errorText(err)});
+            fail(prefix + ", teardown", err);
+          }
         }
       }
+      try {
+        if (localClass.class_teardown) await localClass.class_teardown();
+      } catch (err) {
+        // after its test methods are recorded, a failing class_teardown is an entry of the class without a method
+        record(st, undefined, "error", {fixture: "class_teardown", message: await errorText(err)});
+        fail(st.objectName + ": " + st.localClass + ", class_teardown", err);
+      }
     }
-    try {
-      if (localClass.class_teardown) await localClass.class_teardown();
-    } catch (err) {
-      fail(st.objectName + ": " + st.localClass + ", class_teardown", err);
+    if (filter !== undefined && ran === 0) {
+      throw new Error("no test method matches --filter " + filter);
     }
-  }
-  if (filter !== undefined && ran === 0) {
-    throw new Error("no test method matches --filter " + filter);
+  } finally {
+    if (jsonFile !== undefined) {
+      const totals = {passed: 0, failed: 0, skipped: 0, error: 0};
+      for (const r of results) totals[r.status]++;
+      fs.writeFileSync(jsonFile, JSON.stringify({totals: totals, tests: results}, null, 2));
+    }
   }
   if (failed > 0) {
     console.log(failed + " failed, " + ran + " run");

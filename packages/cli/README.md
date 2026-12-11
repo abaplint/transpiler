@@ -86,7 +86,10 @@ does not run the program; call its exported `$main()` to run it. The unit test
 runner takes `--skip-critical` or `--only-critical`, `--keep-going` to run the
 remaining tests after a failing one and exit with 1 at the end, and
 `--filter <text>` to run only the test methods whose `OBJECT: localclass->method`
-contains the text. When migrating from flat output, rebuild a clean
+contains the text. `--json <file>` also writes the result to the file: `totals`
+by status and, per test method, `object`, `class`, `method`, `status` (`passed`,
+`failed`, `skipped`, or `error` when a `fixture` such as `setup` failed),
+`durationMs` and `message`. When migrating from flat output, rebuild a clean
 generated output directory and update scripts that reference individual
 modules or assets.
 
