@@ -538,8 +538,9 @@ export class Traversal {
       const type = this.toType(a.getType());
       const runtime = this.mapVisibility(a.getVisibility());
       const isClass = a.getMeta().includes(abaplint.IdentifierMeta.Static) ? "X" : " ";
+      const isReadOnly = this.isReadOnlyAttribute(a) ? "X" : " ";
       attr.add(`"${prefix + a.getName().toUpperCase()}": {"type": () => {return ${type};}, "visibility": "${
-        runtime}", "is_constant": " ", "is_class": "${isClass}"}`);
+        runtime}", "is_constant": " ", "is_class": "${isClass}", "is_read_only": "${isReadOnly}"}`);
     }
 
     for (const a of def.getAttributes()?.getConstants() || []) {
@@ -556,7 +557,7 @@ export class Traversal {
           runtime = "U";
       }
       attr.add(`"${prefix + a.getName().toUpperCase()}": {"type": () => {return ${type};}, "visibility": "${
-        runtime}", "is_constant": "X", "is_class": "X"}`);
+        runtime}", "is_constant": "X", "is_class": "X", "is_read_only": " "}`);
     }
 
     for (const impl of def.getImplementing()) {
@@ -565,6 +566,25 @@ export class Traversal {
     }
 
     return attr;
+  }
+
+  /** true if the declaration of the attribute has the addition READ-ONLY, abaplint keeps no meta for it */
+  private isReadOnlyAttribute(a: abaplint.TypedIdentifier): boolean {
+    const filename = a.getFilename();
+    let file = this.obj.getABAPFileByName(filename);
+    if (file === undefined) {
+      const obj = this.findObjectForFilename(filename);
+      file = obj instanceof abaplint.ABAPObject ? obj.getABAPFileByName(filename) : undefined;
+    }
+    const start = a.getStart();
+    const statement = file?.getStatements().find(s => (s.get() instanceof abaplint.Statements.Data
+      || s.get() instanceof abaplint.Statements.ClassData
+      || s.get() instanceof abaplint.Statements.DataBegin
+      || s.get() instanceof abaplint.Statements.ClassDataBegin)
+      && s.getTokens().some(t => t.getStart().equals(start)));
+    // READ-ONLY is three tokens, a literal 'READ-ONLY' is one
+    const tokens = statement?.getTokens().map(t => t.getStr().toUpperCase()) || [];
+    return tokens.some((t, i) => t === "READ" && tokens[i + 1] === "-" && tokens[i + 2] === "ONLY");
   }
 
   public isBuiltinMethod(token: abaplint.Token): boolean {
