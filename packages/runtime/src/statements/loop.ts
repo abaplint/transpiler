@@ -1,6 +1,6 @@
 import {binarySearchFrom, binarySearchTo} from "../binary_search";
 import {eq, lt} from "../compare";
-import {Character, FieldSymbol, HashedTable, Hex, Integer, ITableKey, Numc, String as AString,
+import {Character, DataReference, FieldSymbol, HashedTable, Hex, Integer, ITableKey, Numc, String as AString,
   secondaryKeyName, Structure, Table, TableAccessType} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
@@ -19,6 +19,8 @@ export interface ILoopOptions {
   to?: Integer,
   topEquals?: topType,
   dynamicWhere?: {condition: string, evaluate: (name: string) => FieldSymbol | undefined},
+  /** the field symbol of ASSIGNING or the reference of REFERENCE INTO, it cannot be pointed elsewhere while the loop runs */
+  registered?: FieldSymbol | DataReference,
 }
 
 function determineFromTo(array: readonly any[], topEquals: topType | undefined, key: ITableKey): { from: any; to: any; } {
@@ -184,6 +186,10 @@ export async function* loop(table: Table | HashedTable | FieldSymbol | undefined
     ? usedKey.type !== TableAccessType.hashed
     : !(table instanceof HashedTable);
 
+  // a nested loop over the same target hands it back to the enclosing loop
+  const registered = options?.registered;
+  const outerRegistration = registered?.getLoopRow();
+
   try {
     const isStructured = array[0] instanceof Structure;
 
@@ -213,6 +219,7 @@ export async function* loop(table: Table | HashedTable | FieldSymbol | undefined
 
       options?.atLast?.(loopController.index + 1 >= loopController.loopTo);
 
+      registered?.setLoopRow({row: current});
       yield current;
 
       loopController.index++;
@@ -226,6 +233,7 @@ export async function* loop(table: Table | HashedTable | FieldSymbol | undefined
       }
     }
   } finally {
+    registered?.setLoopRow(outerRegistration);
     table.unregisterLoop(loopController);
     abap.builtin.sy.get().subrc.set(entered ? 0 : 4);
     abap.builtin.sy.get().tabix.set(outerTabix);

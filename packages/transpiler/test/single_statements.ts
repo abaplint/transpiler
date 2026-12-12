@@ -328,15 +328,15 @@ await abap.Classes['KERNEL_PUSH_CHANNELS'].wait({seconds: abap.IntegerFactory.ge
   ls_node.set(unique1);
 }`},
     {abap: `LOOP AT foo ASSIGNING <fs>. ENDLOOP.`,
-      js: `for await (const unique1 of abap.statements.loop(foo)) {
+      js: `for await (const unique1 of abap.statements.loop(foo,{registered: fs_fs_})) {
   fs_fs_.assign(unique1);
 }`},
     {abap: `LOOP AT table ASSIGNING <n> USING KEY array_index WHERE path = 'hello1'. ENDLOOP.`,
-      js: `for await (const unique1 of abap.statements.loop(table,{usingKey: "array_index",where: async (I) => {return abap.compare.eq(I.path, abap.CharacterFactory.get(6, 'hello1'));},topEquals: {"path": abap.CharacterFactory.get(6, 'hello1')}})) {
+      js: `for await (const unique1 of abap.statements.loop(table,{usingKey: "array_index",where: async (I) => {return abap.compare.eq(I.path, abap.CharacterFactory.get(6, 'hello1'));},registered: fs_n_,topEquals: {"path": abap.CharacterFactory.get(6, 'hello1')}})) {
   fs_n_.assign(unique1);
 }`},
     {abap: `LOOP AT mt_json_tree ASSIGNING <n> USING KEY (lv_tab_key) WHERE path = iv_parent_path. ENDLOOP.`,
-      js: `for await (const unique1 of abap.statements.loop(mt_json_tree,{usingKey: lv_tab_key.get(),where: async (I) => {return abap.compare.eq(I.path, iv_parent_path);},topEquals: {"path": iv_parent_path}})) {
+      js: `for await (const unique1 of abap.statements.loop(mt_json_tree,{usingKey: lv_tab_key.get(),where: async (I) => {return abap.compare.eq(I.path, iv_parent_path);},registered: fs_n_,topEquals: {"path": iv_parent_path}})) {
   fs_n_.assign(unique1);
 }`},
     {abap: `lo_result->if_ci_test~navigate( ).`,
