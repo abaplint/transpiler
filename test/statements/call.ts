@@ -579,6 +579,191 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("called");
   });
 
+  it("IMPORTING by reference, the same type name, the actual itself", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES ty_flag TYPE c LENGTH 1.
+    TYPES ty_amount TYPE p LENGTH 8 DECIMALS 2.
+    TYPES ty_text TYPE string.
+    CLASS-METHODS flag IMPORTING val TYPE ty_flag ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS amount IMPORTING val TYPE ty_amount ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS text IMPORTING val TYPE ty_text ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS echo IMPORTING val TYPE ty_flag.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD flag.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD amount.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD text.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD echo.
+    WRITE / val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+DATA flag TYPE lcl=>ty_flag.
+WRITE / lcl=>flag( val = flag ref = REF #( flag ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("X");
+  });
+
+  it("IMPORTING by reference, c LENGTH 1 for a named c LENGTH 1, the actual itself", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES ty_flag TYPE c LENGTH 1.
+    TYPES ty_amount TYPE p LENGTH 8 DECIMALS 2.
+    TYPES ty_text TYPE string.
+    CLASS-METHODS flag IMPORTING val TYPE ty_flag ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS amount IMPORTING val TYPE ty_amount ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS text IMPORTING val TYPE ty_text ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS echo IMPORTING val TYPE ty_flag.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD flag.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD amount.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD text.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD echo.
+    WRITE / val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+DATA flag TYPE c LENGTH 1.
+WRITE / lcl=>flag( val = flag ref = REF #( flag ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("X");
+  });
+
+  it("IMPORTING by reference, p of the same length and decimals, the actual itself", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES ty_flag TYPE c LENGTH 1.
+    TYPES ty_amount TYPE p LENGTH 8 DECIMALS 2.
+    TYPES ty_text TYPE string.
+    CLASS-METHODS flag IMPORTING val TYPE ty_flag ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS amount IMPORTING val TYPE ty_amount ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS text IMPORTING val TYPE ty_text ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS echo IMPORTING val TYPE ty_flag.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD flag.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD amount.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD text.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD echo.
+    WRITE / val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+DATA amount TYPE p LENGTH 8 DECIMALS 2.
+WRITE / lcl=>amount( val = amount ref = REF #( amount ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("X");
+  });
+
+  it("IMPORTING by reference, string for a named string, the actual itself", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES ty_flag TYPE c LENGTH 1.
+    TYPES ty_amount TYPE p LENGTH 8 DECIMALS 2.
+    TYPES ty_text TYPE string.
+    CLASS-METHODS flag IMPORTING val TYPE ty_flag ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS amount IMPORTING val TYPE ty_amount ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS text IMPORTING val TYPE ty_text ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS echo IMPORTING val TYPE ty_flag.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD flag.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD amount.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD text.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD echo.
+    WRITE / val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+DATA text TYPE string.
+WRITE / lcl=>text( val = text ref = REF #( text ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("X");
+  });
+
+  it("IMPORTING by reference, a literal is still converted", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES ty_flag TYPE c LENGTH 1.
+    TYPES ty_amount TYPE p LENGTH 8 DECIMALS 2.
+    TYPES ty_text TYPE string.
+    CLASS-METHODS flag IMPORTING val TYPE ty_flag ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS amount IMPORTING val TYPE ty_amount ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS text IMPORTING val TYPE ty_text ref TYPE REF TO data RETURNING VALUE(result) TYPE abap_bool.
+    CLASS-METHODS echo IMPORTING val TYPE ty_flag.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD flag.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD amount.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD text.
+    result = xsdbool( REF #( val ) = ref ).
+  ENDMETHOD.
+  METHOD echo.
+    WRITE / val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+lcl=>echo( 'X' ).
+lcl=>echo( \`Y\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("X\nY");
+  });
+
   it("CALL METHOD of a local class of the program by its absolute type name", async () => {
     const code = `
 CLASS lcl_events DEFINITION.
@@ -649,6 +834,199 @@ ENDCLASS.`;
     const f = new AsyncFunction("abap", js);
     await f(abap);
     expect(abap.console.get()).to.equal("global");
+  });
+
+  // a dynamic call does not convert its actual parameters, a data object of another type than a fully
+  // typed formal raises CX_SY_DYN_CALL_ILLEGAL_TYPE, generic formals and literals are not affected
+  describe("dynamic call, type of the actual parameter", () => {
+    const probe = `
+CLASS cx_root DEFINITION ABSTRACT PUBLIC.
+ENDCLASS.
+CLASS cx_root IMPLEMENTATION.
+ENDCLASS.
+CLASS cx_sy_dyn_call_illegal_type DEFINITION PUBLIC INHERITING FROM cx_root.
+ENDCLASS.
+CLASS cx_sy_dyn_call_illegal_type IMPLEMENTATION.
+ENDCLASS.
+
+CLASS lcl_probe DEFINITION.
+  PUBLIC SECTION.
+    TYPES ty_c10 TYPE c LENGTH 10.
+    TYPES ty_n5 TYPE n LENGTH 5.
+    TYPES ty_p TYPE p LENGTH 8 DECIMALS 2.
+    CONSTANTS co_c10 TYPE ty_c10 VALUE 'CONST'.
+    CLASS-METHODS take_string IMPORTING iv TYPE string RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS take_c10 IMPORTING iv TYPE ty_c10 RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS take_n5 IMPORTING iv TYPE ty_n5 RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS take_i IMPORTING iv TYPE i RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS take_p IMPORTING iv TYPE ty_p RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS take_any IMPORTING iv TYPE any RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS take_data IMPORTING iv TYPE data RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS take_simple IMPORTING iv TYPE simple RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS take_clike IMPORTING iv TYPE clike RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS take_csequence IMPORTING iv TYPE csequence RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS take_c IMPORTING iv TYPE c RETURNING VALUE(result) TYPE string.
+    CLASS-METHODS take_numeric IMPORTING iv TYPE numeric RETURNING VALUE(result) TYPE string.
+    METHODS inst_string IMPORTING iv TYPE string RETURNING VALUE(result) TYPE string.
+ENDCLASS.
+CLASS lcl_probe IMPLEMENTATION.
+  METHOD take_string.
+    result = iv.
+  ENDMETHOD.
+  METHOD take_c10.
+    result = iv.
+  ENDMETHOD.
+  METHOD take_n5.
+    result = iv.
+  ENDMETHOD.
+  METHOD take_i.
+    result = iv.
+  ENDMETHOD.
+  METHOD take_p.
+    result = iv.
+  ENDMETHOD.
+  METHOD take_any.
+    result = iv.
+  ENDMETHOD.
+  METHOD take_data.
+    result = iv.
+  ENDMETHOD.
+  METHOD take_simple.
+    result = iv.
+  ENDMETHOD.
+  METHOD take_clike.
+    result = iv.
+  ENDMETHOD.
+  METHOD take_csequence.
+    result = iv.
+  ENDMETHOD.
+  METHOD take_c.
+    result = iv.
+  ENDMETHOD.
+  METHOD take_numeric.
+    result = iv.
+  ENDMETHOD.
+  METHOD inst_string.
+    result = iv.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA lv_result TYPE string.
+  DATA lo_probe TYPE REF TO lcl_probe.
+  DATA lv_meth TYPE string.
+  DATA lv_c10 TYPE c LENGTH 10 VALUE 'MD5'.
+  DATA lv_c5 TYPE c LENGTH 5 VALUE 'MD5'.
+  DATA lv_n5 TYPE n LENGTH 5 VALUE '123'.
+  DATA lv_string TYPE string VALUE \`MD5\`.
+  DATA lv_i TYPE i VALUE 5.
+  DATA lv_p TYPE p LENGTH 8 DECIMALS 2 VALUE '1.50'.
+  DATA lv_p3 TYPE p LENGTH 8 DECIMALS 3 VALUE '1.5'.
+  FIELD-SYMBOLS <lv_any> TYPE any.
+  CREATE OBJECT lo_probe.
+  ASSIGN lv_c10 TO <lv_any>.
+  TRY.
+`;
+
+    async function dyn(call: string): Promise<string> {
+      const code = probe + call + `
+      WRITE lv_result.
+    CATCH cx_sy_dyn_call_illegal_type.
+      WRITE 'illegal'.
+  ENDTRY.`;
+      const js = await run(code);
+      const f = new AsyncFunction("abap", js);
+      await f(abap);
+      return abap.console.get().trimEnd();
+    }
+
+    it("c for a string raises", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_STRING') EXPORTING iv = lv_c10 RECEIVING result = lv_result.`)).to.equal("illegal");
+    });
+
+    it("string for a c raises", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_C10') EXPORTING iv = lv_string RECEIVING result = lv_result.`)).to.equal("illegal");
+    });
+
+    it("n for a c raises", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_C10') EXPORTING iv = lv_n5 RECEIVING result = lv_result.`)).to.equal("illegal");
+    });
+
+    it("c for an n raises", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_N5') EXPORTING iv = lv_c5 RECEIVING result = lv_result.`)).to.equal("illegal");
+    });
+
+    it("n for a string raises", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_STRING') EXPORTING iv = lv_n5 RECEIVING result = lv_result.`)).to.equal("illegal");
+    });
+
+    it("c of another length raises", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_C10') EXPORTING iv = lv_c5 RECEIVING result = lv_result.`)).to.equal("illegal");
+    });
+
+    it("i for a string raises", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_STRING') EXPORTING iv = lv_i RECEIVING result = lv_result.`)).to.equal("illegal");
+    });
+
+    it("i for a c raises", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_C10') EXPORTING iv = lv_i RECEIVING result = lv_result.`)).to.equal("illegal");
+    });
+
+    it("p of other decimals raises", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_P') EXPORTING iv = lv_p3 RECEIVING result = lv_result.`)).to.equal("illegal");
+    });
+
+    it("instance method, dynamic name in a variable, c for a string raises", async () => {
+      expect(await dyn(`lv_meth = 'INST_STRING'.
+    CALL METHOD lo_probe->(lv_meth) EXPORTING iv = lv_c10 RECEIVING result = lv_result.`)).to.equal("illegal");
+    });
+
+    it("field symbol pointing to a c, for a string raises", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_STRING') EXPORTING iv = <lv_any> RECEIVING result = lv_result.`)).to.equal("illegal");
+    });
+
+    it("same types pass", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_STRING') EXPORTING iv = lv_string RECEIVING result = lv_result.
+    WRITE / lv_result.
+    CALL METHOD ('LCL_PROBE')=>('TAKE_C10') EXPORTING iv = lv_c10 RECEIVING result = lv_result.
+    WRITE / lv_result.
+    CALL METHOD ('LCL_PROBE')=>('TAKE_N5') EXPORTING iv = lv_n5 RECEIVING result = lv_result.
+    WRITE / lv_result.
+    CALL METHOD ('LCL_PROBE')=>('TAKE_I') EXPORTING iv = lv_i RECEIVING result = lv_result.
+    WRITE / lv_result.
+    CALL METHOD ('LCL_PROBE')=>('TAKE_P') EXPORTING iv = lv_p RECEIVING result = lv_result.
+    WRITE /.`)).to.equal("MD5\nMD5\n00123\n5 \n1.50");
+    });
+
+    it("generic formals are not checked", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_ANY') EXPORTING iv = lv_c10 RECEIVING result = lv_result.
+    WRITE / lv_result.
+    CALL METHOD ('LCL_PROBE')=>('TAKE_DATA') EXPORTING iv = lv_i RECEIVING result = lv_result.
+    WRITE / lv_result.
+    CALL METHOD ('LCL_PROBE')=>('TAKE_SIMPLE') EXPORTING iv = lv_n5 RECEIVING result = lv_result.
+    WRITE / lv_result.
+    CALL METHOD ('LCL_PROBE')=>('TAKE_CLIKE') EXPORTING iv = lv_c10 RECEIVING result = lv_result.
+    WRITE / lv_result.
+    CALL METHOD ('LCL_PROBE')=>('TAKE_CSEQUENCE') EXPORTING iv = lv_string RECEIVING result = lv_result.
+    WRITE / lv_result.
+    CALL METHOD ('LCL_PROBE')=>('TAKE_C') EXPORTING iv = lv_c5 RECEIVING result = lv_result.
+    WRITE / lv_result.
+    CALL METHOD ('LCL_PROBE')=>('TAKE_NUMERIC') EXPORTING iv = lv_i RECEIVING result = lv_result.
+    WRITE /.`)).to.equal("MD5\n5 \n00123\nMD5\nMD5\nMD5\n5");
+    });
+
+    it("a literal is still converted", async () => {
+      expect(await dyn(`CALL METHOD ('LCL_PROBE')=>('TAKE_STRING') EXPORTING iv = 'MD5' RECEIVING result = lv_result.`)).to.equal("MD5");
+    });
+
+    it("a constant is passed as before", async () => {
+      expect(await dyn(`CONSTANTS lc_c10 TYPE c LENGTH 10 VALUE 'MD5'.
+    CALL METHOD ('LCL_PROBE')=>('TAKE_STRING') EXPORTING iv = lc_c10 RECEIVING result = lv_result.`)).to.equal("MD5");
+    });
+
+    it("a static call is not affected", async () => {
+      expect(await dyn(`lv_result = lcl_probe=>take_c10( lv_c10 ).`)).to.equal("MD5");
+    });
   });
 
 });

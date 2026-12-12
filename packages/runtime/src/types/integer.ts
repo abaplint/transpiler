@@ -35,6 +35,14 @@ export function toInteger(value: string, exception = true): number {
   return roundHalfAwayFromZero(parseFloat(value));
 }
 
+/** text that a move converts to i, see toInteger: blanks are 0, the sign may trail */
+export function isIntegerText(value: string): boolean {
+  if (value.endsWith("-")) {
+    value = "-" + value.substring(0, value.length - 1);
+  }
+  return DIGITS.test(value) || value.trim().length === 0;
+}
+
 // ABAP rounds a half away from zero when a float is moved to an integer,
 // on both sides: 0.5 is 1 and -0.5 is -1. Math.round rounds a half towards
 // positive infinity, so -0.5 was 0 (and -0 at that)
