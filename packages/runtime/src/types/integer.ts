@@ -116,7 +116,7 @@ export class Integer implements INumeric {
     }
   }
 
-  public set(value: INumeric | ICharacter | Hex | string | number | Integer | Float | DecFloat34) {
+  public set(value: INumeric | ICharacter | Hex | string | number | Integer | Float | DecFloat34 | Integer8) {
     if (this.constant === true) {
       throw new Error("Changing constant");
     }
