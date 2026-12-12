@@ -23,6 +23,8 @@ export class GetReferenceTranspiler implements IStatementTranspiler {
       .appendChunk(target)
       .appendString(", ")
       .appendChunk(source)
+      // a reference to an IMPORTING parameter passed by reference is write-protected
+      .appendString(traversal.isReadOnlyParameter(s) ? ", true" : "")
       .append(");", node.getLastToken(), traversal);
   }
 

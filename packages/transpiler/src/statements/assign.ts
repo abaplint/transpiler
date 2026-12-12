@@ -125,6 +125,10 @@ throw error;
           options.push("keepSubrc: true");
         }
       }
+      // the source is an IMPORTING parameter passed by reference, the field symbol is write-protected
+      if (traversal.isReadOnlyParameter(sourceExpressions[sourceExpressions.length - 1])) {
+        options.push("readOnly: true");
+      }
     } else {
 
       let dynamicName = "";

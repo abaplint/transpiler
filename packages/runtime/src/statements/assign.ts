@@ -17,6 +17,9 @@ export interface IAssignInput {
   // ASSIGN source INCREMENT increment TO <fs> RANGE range.
   increment?: INumeric,
   range?: any,
+  // the source is an IMPORTING parameter passed by reference, or a part of it: the kernel
+  // write-protects it, and every field symbol assigned from it
+  readOnly?: boolean,
 }
 
 /** the interface an object reference is typed with, undefined for a reference typed with a class or OBJECT */
@@ -171,7 +174,7 @@ function assignIncrement(input: IAssignInput): void {
   if (input.casting) {
     input.target.setCasting();
   }
-  input.target.assign(area.node);
+  input.target.assign(area.node, input.source instanceof FieldSymbol && input.source.isReadOnly());
   abap.builtin.sy.get().subrc.set(0);
 }
 
@@ -246,11 +249,17 @@ export function assign(input: IAssignInput) {
 */
 
   if (input.dynamicName) {
+    // a write-protected field symbol, followed by components only, keeps the protection
+    let readOnly = false;
     if (input.dynamicSource instanceof FieldSymbol) {
+      readOnly = input.dynamicSource.isReadOnly();
       input.dynamicSource = input.dynamicSource.getPointer();
     }
 
     input.dynamicName = input.dynamicName.trimEnd();
+    if (readOnly && (input.dynamicName.includes("->") || input.dynamicName.includes("=>"))) {
+      readOnly = false;
+    }
 
     if (input.dynamicName.includes("->")) {
       if (input.dynamicSource instanceof ABAPObject || input.dynamicSource instanceof DataReference) {
@@ -268,6 +277,10 @@ export function assign(input: IAssignInput) {
             }
             // @ts-ignore
             input.dynamicSource = input.dynamicSource.dereference();
+            if (input.dynamicSource instanceof FieldSymbol) {
+              // a write-protected reference hands out a field symbol, the name goes on with the data object
+              input.dynamicSource = input.dynamicSource.getPointer();
+            }
           } else if (upperS === "TABLE_LINE" && input.dynamicSource instanceof DataReference) {
             // @ts-ignore
             input.dynamicSource = input.dynamicSource.getPointer();
@@ -342,13 +355,20 @@ export function assign(input: IAssignInput) {
     }
 
     if (input.dynamicSource) {
-      input.target.assign(input.dynamicSource);
+      input.target.assign(input.dynamicSource, readOnly);
       abap.builtin.sy.get().subrc.set(0);
     } else {
       abap.builtin.sy.get().subrc.set(4);
     }
   } else if (input.component) {
-    if (input.source instanceof FieldSymbol || input.source instanceof DataReference) {
+    if (input.source instanceof FieldSymbol) {
+      // a component of a write-protected field symbol is write-protected
+      input.readOnly = input.readOnly === true || input.source.isReadOnly();
+      input.source = input.source.getPointer() as any;
+      assign(input);
+      return;
+    } else if (input.source instanceof DataReference) {
+      input.readOnly = input.readOnly === true || input.source.pointsToReadOnly();
       input.source = input.source.getPointer() as any;
       assign(input);
       return;
@@ -400,7 +420,7 @@ export function assign(input: IAssignInput) {
       abap.builtin.sy.get().subrc.set(4);
     } else {
       checkTypeConflict(input.target, result, input.casting);
-      input.target.assign(result);
+      input.target.assign(result, input.readOnly);
       abap.builtin.sy.get().subrc.set(0);
     }
 
@@ -412,13 +432,13 @@ export function assign(input: IAssignInput) {
         throw new Error("GETWA_NOT_ASSIGNED");
       }
       checkTypeConflict(input.target, pnt, input.casting);
-      input.target.assign(pnt);
+      input.target.assign(pnt, input.readOnly === true || input.source.isReadOnly());
       abap.builtin.sy.get().subrc.set(0);
     } else if (input.source === undefined) {
       abap.builtin.sy.get().subrc.set(4);
     } else {
       if (input.source instanceof Table && input.source.getOptions()?.withHeader === true) {
-        input.target.assign(input.source.getHeader());
+        input.target.assign(input.source.getHeader(), input.readOnly);
       } else if ((input.target.getType() instanceof Table || input.target.getType() instanceof HashedTable)
           && !(input.source instanceof Table)
           && !(input.source instanceof HashedTable)) {
@@ -428,7 +448,7 @@ export function assign(input: IAssignInput) {
         if (input.casting) {
           input.target.setCasting();
         }
-        input.target.assign(input.source);
+        input.target.assign(input.source, input.readOnly);
       }
       if (input.keepSubrc !== true) {
         abap.builtin.sy.get().subrc.set(0);

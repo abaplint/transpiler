@@ -257,6 +257,32 @@ export class Traversal {
     return !(type instanceof abaplint.BasicTypes.TableType);
   }
 
+  /** the source is an IMPORTING parameter passed by reference, or a part of it: a component,
+   *  an offset/length or a table expression, not what a reference in it points to. The kernel
+   *  write-protects such a data object, and every field symbol and data reference made from it */
+  public isReadOnlyParameter(source: abaplint.Nodes.ExpressionNode | undefined): boolean {
+    const children = source?.getChildren();
+    if (children === undefined || children.length !== 1 || !(children[0].get() instanceof abaplint.Expressions.FieldChain)) {
+      return false;
+    }
+    const chain = children[0] as abaplint.Nodes.ExpressionNode;
+    const first = chain.getFirstChild();
+    if (!(first?.get() instanceof abaplint.Expressions.SourceField)) {
+      return false;
+    }
+    for (const c of chain.getChildren()) {
+      if (c.get() instanceof abaplint.Expressions.Dereference
+          || (c instanceof abaplint.Nodes.TokenNode && (c.getFirstToken().getStr() === "->" || c.getFirstToken().getStr() === "=>"))) {
+        return false;
+      }
+    }
+    const token = first!.getFirstToken();
+    const meta = this.findCurrentScopeByToken(token)?.findVariable(token.getStr())?.getMeta() || [];
+    return meta.includes(abaplint.IdentifierMeta.MethodImporting)
+      && !meta.includes(abaplint.IdentifierMeta.PassByValue)
+      && !meta.includes(abaplint.IdentifierMeta.EventParameter);
+  }
+
   public findCurrentScopeByToken(token: abaplint.Token) {
     const filename = this.file.getFilename();
 
