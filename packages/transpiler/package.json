@@ -29,7 +29,7 @@
   "author": "abaplint",
   "license": "MIT",
   "dependencies": {
-    "@abaplint/core": "^2.120.143",
+    "@abaplint/core": "^2.120.144",
     "source-map": "^0.8.0"
   },
   "devDependencies": {
