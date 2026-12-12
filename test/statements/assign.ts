@@ -1000,6 +1000,74 @@ li->('OUTER') 0
 lo_super->('OWN') 0`);
   });
 
+  it("dynamic name, an IMPORTING parameter typed REF TO object reaches every component, also when the actual is an interface reference", async () => {
+    const code = `
+INTERFACE lif_inner.
+  DATA inner TYPE i.
+ENDINTERFACE.
+
+INTERFACE lif_intf.
+  INTERFACES lif_inner.
+  DATA outer TYPE i.
+ENDINTERFACE.
+
+CLASS lcl_impl DEFINITION.
+  PUBLIC SECTION.
+    INTERFACES lif_intf.
+    DATA own TYPE i.
+    CLASS-METHODS by_ref IMPORTING obj TYPE REF TO object.
+    CLASS-METHODS inner IMPORTING obj TYPE REF TO lif_inner.
+    CLASS-METHODS by_value IMPORTING VALUE(obj) TYPE REF TO object.
+    CLASS-METHODS changing CHANGING obj TYPE REF TO object.
+ENDCLASS.
+CLASS lcl_impl IMPLEMENTATION.
+  METHOD by_ref.
+    FIELD-SYMBOLS <any> TYPE any.
+    ASSIGN obj->('OWN') TO <any>.
+    WRITE / |by_ref { sy-subrc }|.
+  ENDMETHOD.
+  METHOD inner.
+    FIELD-SYMBOLS <any> TYPE any.
+    ASSIGN obj->('INNER') TO <any>.
+    WRITE / |inner { sy-subrc }|.
+    ASSIGN obj->('OWN') TO <any>.
+    WRITE / |inner own { sy-subrc }|.
+  ENDMETHOD.
+  METHOD by_value.
+    FIELD-SYMBOLS <any> TYPE any.
+    ASSIGN obj->('OWN') TO <any>.
+    WRITE / |by_value { sy-subrc }|.
+  ENDMETHOD.
+  METHOD changing.
+    FIELD-SYMBOLS <any> TYPE any.
+    ASSIGN obj->('OWN') TO <any>.
+    WRITE / |changing { sy-subrc }|.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA li TYPE REF TO lif_intf.
+  DATA lo TYPE REF TO object.
+  FIELD-SYMBOLS <li> TYPE any.
+  CREATE OBJECT li TYPE lcl_impl.
+  lcl_impl=>by_ref( li ).
+  ASSIGN li TO <li>.
+  lcl_impl=>by_ref( <li> ).
+  lcl_impl=>inner( li ).
+  lcl_impl=>by_value( li ).
+  lo = li.
+  lcl_impl=>changing( CHANGING obj = lo ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed()).to.equal(`by_ref 0
+by_ref 0
+inner 0
+inner own 4
+by_value 0
+changing 0`);
+  });
+
   it("interfaced field name", async () => {
     const code = `
 INTERFACE lif_intf.
