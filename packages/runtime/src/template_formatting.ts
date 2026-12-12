@@ -208,8 +208,21 @@ export function templateFormatting(source: ICharacter | INumeric | number | stri
     } else {
       text = source.get() + "";
     }
-  } else if (source instanceof Integer8 && options?.style === "scientific") {
-    text = scientific(toDigits(source.get() + ""));
+  } else if (source instanceof Integer8 && (options?.style === "scientific" || options?.decimals !== undefined)) {
+    const decimals = options.decimals;
+    if (decimals !== undefined && decimals > 14) {
+      throw new RangeError("int8 DECIMALS cannot exceed 14");
+    }
+    const value = toDigits(source.get().toString());
+    if (options.style === "scientific") {
+      text = scientific(value, decimals === undefined ? undefined : Math.max(0, decimals));
+    } else if (decimals !== undefined && decimals < 0) {
+      // A negative count shifts the decimal point before rounding to a whole number.
+      const rounded = roundDigits({...value, point: value.point + decimals}, 0);
+      text = rounded.digits === "" ? "0" : digitsToText(rounded);
+    } else {
+      text = digitsToText(value, decimals);
+    }
   } else if (typeof source === "number" || typeof source === "string") {
     text = source + "";
   } else {
