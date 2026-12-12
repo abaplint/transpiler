@@ -202,7 +202,9 @@ export class ABAPRegExp {
       r = r.get();
     }
 
-    if (r.constructor.name === "cl_abap_regex") {
+    // identified by its ABAP name, the name of the JavaScript class does not survive minification
+    const internalName: string | undefined = (r as any).constructor?.INTERNAL_NAME;
+    if (typeof internalName === "string" && internalName.split("-").pop() === "CL_ABAP_REGEX") {
       const obj = r;
       // TODO: tackle the "mv_" variables properly, this is a workaround
       // @ts-ignore
