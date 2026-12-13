@@ -66,6 +66,11 @@ export class MethodImplementationTranspiler implements IStatementTranspiler {
             const compatible = MethodImplementationTranspiler.sameTechnicalType(type, varPrefixed);
             after += `if ((${varPrefixed}?.getQualifiedName === undefined || ${varPrefixed}.getQualifiedName() !== "${identifier.getType().getQualifiedName()?.toUpperCase()}")`
               + (compatible ? ` && !(${compatible})` : "") + `) { ${varPrefixed} = undefined; }\n`;
+          } else if (type instanceof abaplint.BasicTypes.GenericObjectReferenceType) {
+            // REF TO object: an actual typed with an interface or a class is passed as a reference typed OBJECT,
+            // so a dynamic name reaches the components of the dynamic type, not only those of the actual's static type
+            const actual = `(${varPrefixed} instanceof abap.types.FieldSymbol ? ${varPrefixed}.getPointer() : ${varPrefixed})`;
+            after += `if (${actual} instanceof abap.types.ABAPObject && (${actual}.getQualifiedName() || "OBJECT").toUpperCase() !== "OBJECT") { ${varPrefixed} = undefined; }\n`;
           }
           after += `if (${varPrefixed} === undefined) { ${varPrefixed} = ${traversal.toType(identifier.getType())}.set(${unique}.${varName}); }\n`;
 
