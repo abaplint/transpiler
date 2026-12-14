@@ -10,13 +10,24 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
   private prepend: string;
   private readonly privatePrefix: boolean;
   private readonly isCall: boolean;
+  private readonly checkedParameters: string[];
 
   /** @param isCall set to false when building a reference to the method instead of calling it,
-   *                eg. SET HANDLER, where the reference is not dereferenced until the event is raised */
-  public constructor(prepend?: string, privatePrefix = false, isCall = true) {
+   *                eg. SET HANDLER, where the reference is not dereferenced until the event is raised
+   *  @param checkedParameters for a dynamic method name, the parameters whose actual the runtime compares
+   *                with the type of the formal, see abap.dynamicCallLookup */
+  public constructor(prepend?: string, privatePrefix = false, isCall = true, checkedParameters: string[] = []) {
     this.prepend = (prepend || "") + "await ";
     this.privatePrefix = privatePrefix;
     this.isCall = isCall;
+    this.checkedParameters = checkedParameters;
+  }
+
+  private checkedArgument(): string {
+    if (this.checkedParameters.length === 0) {
+      return "";
+    }
+    return ", [" + this.checkedParameters.map(p => JSON.stringify(p)).join(", ") + "]";
   }
 
   /** (name)=>: the class of a dynamic static call, a local class of the program first, as CREATE OBJECT ... TYPE (name),
@@ -72,7 +83,7 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
             call = "this";
           }
 
-          call = `abap.dynamicCallLookup(${call}, ${traversal.traverse(second).getCode()})`;
+          call = `abap.dynamicCallLookup(${call}, ${traversal.traverse(second).getCode()}${this.checkedArgument()})`;
         } else if (second.get() instanceof Expressions.Constant) {
           if (call.endsWith(".")) {
             call = call.substring(0, call.length - 1);
@@ -81,7 +92,7 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
             call = "this";
           }
           const methodName = second.getFirstToken().getStr().replace(/[\'\`]/g, "").toLowerCase().replace("~", "$").trimEnd();
-          call = `abap.dynamicCallLookup(${call}, "${methodName}")`;
+          call = `abap.dynamicCallLookup(${call}, "${methodName}"${this.checkedArgument()})`;
         } else {
           ret.appendString("MethodSourceTranspiler-Unexpected");
         }

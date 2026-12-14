@@ -57,6 +57,10 @@ export class FieldSymbol  {
     this.casting =  true;
   }
 
+  public isCasting(): boolean {
+    return this.casting;
+  }
+
   public unassign(): void {
     this.pointer = undefined;
     this.readOnly = false;
