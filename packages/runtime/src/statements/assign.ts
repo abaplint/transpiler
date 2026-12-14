@@ -20,6 +20,39 @@ export interface IAssignInput {
   // the source is an IMPORTING parameter passed by reference, or a part of it: the kernel
   // write-protects it, and every field symbol assigned from it
   readOnly?: boolean,
+  // the class the ASSIGN statement is in, INTERNAL_NAME; a READ-ONLY attribute reached through
+  // a dynamic name is write-protected outside its class, its subclasses and its friends
+  fromClass?: string,
+}
+
+/** the class in the hierarchy of the object that declares the attribute, undefined if none does */
+function declaringClass(object: any, attribute: string): any {
+  let clas = object?.constructor;
+  while (clas !== undefined && clas !== null) {
+    if (clas.ATTRIBUTES?.[attribute] !== undefined) {
+      return clas;
+    }
+    clas = clas.STATIC_SUPER;
+  }
+  return undefined;
+}
+
+/** a READ-ONLY attribute is writable only in its class, its subclasses and its friends */
+function isWriteProtectedAttribute(declaring: any, attribute: string, fromClass: string | undefined): boolean {
+  if (declaring?.ATTRIBUTES?.[attribute]?.is_read_only !== "X") {
+    return false;
+  }
+  let clas = fromClass === undefined ? undefined : abap.Classes[fromClass];
+  const friends: string[] = declaring.FRIENDS || [];
+  while (clas !== undefined && clas !== null) {
+    if (clas === declaring
+        || clas.INTERNAL_NAME === declaring.INTERNAL_NAME
+        || friends.includes(clas.INTERNAL_NAME?.split("-").pop())) {
+      return false;
+    }
+    clas = clas.STATIC_SUPER;
+  }
+  return true;
 }
 
 /** the interface an object reference is typed with, undefined for a reference typed with a class or OBJECT */
@@ -261,6 +294,8 @@ export function assign(input: IAssignInput) {
       readOnly = false;
     }
 
+    // a READ-ONLY attribute reached from outside its class, see isWriteProtectedAttribute
+    let attributeReadOnly = false;
     if (input.dynamicName.includes("->")) {
       if (input.dynamicSource instanceof ABAPObject || input.dynamicSource instanceof DataReference) {
         const split = input.dynamicName.split(/->|-/);
@@ -275,6 +310,8 @@ export function assign(input: IAssignInput) {
               abap.builtin.sy.get().subrc.set(4);
               return;
             }
+            // the data a reference points to is not the attribute
+            attributeReadOnly = false;
             // @ts-ignore
             input.dynamicSource = input.dynamicSource.dereference();
             if (input.dynamicSource instanceof FieldSymbol) {
@@ -326,6 +363,10 @@ export function assign(input: IAssignInput) {
               // it might be private, note this currently does not respect encapsulation properly
               next = source.FRIENDS_ACCESS_INSTANCE[componentName];
             }
+            if (sourceContainer instanceof ABAPObject) {
+              const attribute = component.toUpperCase();
+              attributeReadOnly = isWriteProtectedAttribute(declaringClass(source, attribute), attribute, input.fromClass);
+            }
             // @ts-ignore
             input.dynamicSource = next;
           }
@@ -355,7 +396,7 @@ export function assign(input: IAssignInput) {
     }
 
     if (input.dynamicSource) {
-      input.target.assign(input.dynamicSource, readOnly);
+      input.target.assign(input.dynamicSource, readOnly || attributeReadOnly);
       abap.builtin.sy.get().subrc.set(0);
     } else {
       abap.builtin.sy.get().subrc.set(4);

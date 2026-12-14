@@ -26,6 +26,11 @@ export class ClassImplementationTranspiler implements IStatementTranspiler {
     }
 
     const scope = traversal.findCurrentScopeByToken(token);
+    // the friends, by name: the runtime lets them write READ-ONLY attributes through a dynamic ASSIGN
+    const friends = def?.getFriends() || [];
+    const friendsLine = friends.length > 0
+      ? `\nstatic FRIENDS = [${friends.map(f => `"` + f.toUpperCase() + `"`).join(",")}];`
+      : "";
 
     return ret + ` {
 static STATIC_SUPER = ${Traversal.escapeNamespace(def?.getSuperClass()?.toLowerCase())};
@@ -33,7 +38,7 @@ static INTERNAL_TYPE = 'CLAS';
 static INTERNAL_NAME = '${traversal.buildInternalName(token.getStr(), def)}';
 static IMPLEMENTED_INTERFACES = [${this.findImplementedByClass(traversal, def, scope).map(e => `"` + e.toUpperCase() + `"`).join(",")}];
 static ATTRIBUTES = {${Array.from(traversal.buildAttributes(def, scope)).join(",\n")}};
-static METHODS = {${traversal.buildMethods(def, scope).join(",\n")}};`;
+static METHODS = {${traversal.buildMethods(def, scope).join(",\n")}};${friendsLine}`;
   }
 
   private findImplementedInterface(traversal: Traversal, def?: abaplint.IInterfaceDefinition, scope?: abaplint.ISpaghettiScopeNode): string[] {

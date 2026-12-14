@@ -170,6 +170,13 @@ throw error;
       }
       options.push(`dynamicName: ` + dynamicName);
 
+      // the class the statement is in: a READ-ONLY attribute reached by the dynamic name is
+      // write-protected outside its class and subclasses, see the runtime
+      const currentClass = traversal.getClassDefinition(node.getFirstToken());
+      if (currentClass !== undefined) {
+        options.push(`fromClass: '${traversal.buildInternalName(currentClass.getName(), currentClass)}'`);
+      }
+
       // dynamicSource is the first part of the dynamic part
       if (first?.get() instanceof abaplint.Expressions.Dynamic && first instanceof abaplint.Nodes.ExpressionNode) {
         const firstFirst = first.getChildren()[1];
