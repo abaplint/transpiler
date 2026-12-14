@@ -6,6 +6,7 @@ import {compareDecFloat34} from "../operators/_decfloat";
 import {compareDecimal} from "../types/_decimal";
 import {compareInt8} from "./_int8";
 import {compareNumc} from "./_numc";
+import {checkTextNumber} from "./_text_number";
 
 function compareTables(left: Table | HashedTable, right: Table | HashedTable): boolean {
   const leftArray = left.array();
@@ -125,6 +126,8 @@ export function eq(
       return (left as any).getPointer() === (right as any).getPointer();
     }
   }
+
+  checkTextNumber(left, right);
 
   if (left instanceof DecFloat34 || right instanceof DecFloat34) {
     // exact, getRaw() would compare the nearest doubles

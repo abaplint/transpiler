@@ -3,6 +3,7 @@ import {IExpressionTranspiler} from "./_expression_transpiler";
 import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
 import {TypeNameOrInfer} from "./type_name_or_infer";
+import {LetTranspiler} from "./let";
 
 export class CastTranspiler implements IExpressionTranspiler {
 
@@ -21,17 +22,19 @@ export class CastTranspiler implements IExpressionTranspiler {
     const type = new TypeNameOrInfer().findType(tni, traversal);
     const target = traversal.toType(type);
 
-    const lett = node.findDirectExpression(Expressions.Let);
-    if (lett !== undefined) {
-      throw new Error("CastTranspiler, Let todo");
-    }
-
     ret.appendString("(await abap.statements.cast(")
       .appendString(target)
       .appendString(", ")
       .appendChunk(traversal.traverse(source))
       .appendString(", " + traversal.buildExtraCX(node))
       .append("))", node.getLastToken(), traversal);
+
+    const lett = node.findDirectExpression(Expressions.Let);
+    if (lett !== undefined) {
+      // the LET bindings are declared in a scope of their own, before the operand is read
+      const letCode = new LetTranspiler().transpile(lett, traversal).getCode();
+      return new Chunk().appendString(`(await (async () => { ${letCode} return ${ret.getCode()}; })())`);
+    }
 
     return ret;
   }

@@ -1617,7 +1617,7 @@ DATA iv_setting_name TYPE ts_setting_key-setting_name.
 FIELD-SYMBOLS <ls_setting> LIKE LINE OF mt_settings.
 
 READ TABLE mt_settings
-  WITH TABLE KEY setting_name = iv_setting_name
+  WITH KEY setting_name = iv_setting_name
   ASSIGNING <ls_setting>.
 ASSERT sy-subrc = 4.
 

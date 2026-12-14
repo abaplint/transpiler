@@ -538,8 +538,9 @@ export class Traversal {
       const type = this.toType(a.getType());
       const runtime = this.mapVisibility(a.getVisibility());
       const isClass = a.getMeta().includes(abaplint.IdentifierMeta.Static) ? "X" : " ";
+      const isReadOnly = a.getMeta().includes(abaplint.IdentifierMeta.AttributeReadOnly) ? "X" : " ";
       attr.add(`"${prefix + a.getName().toUpperCase()}": {"type": () => {return ${type};}, "visibility": "${
-        runtime}", "is_constant": " ", "is_class": "${isClass}"}`);
+        runtime}", "is_constant": " ", "is_class": "${isClass}", "is_read_only": "${isReadOnly}"}`);
     }
 
     for (const a of def.getAttributes()?.getConstants() || []) {
@@ -556,7 +557,7 @@ export class Traversal {
           runtime = "U";
       }
       attr.add(`"${prefix + a.getName().toUpperCase()}": {"type": () => {return ${type};}, "visibility": "${
-        runtime}", "is_constant": "X", "is_class": "X"}`);
+        runtime}", "is_constant": "X", "is_class": "X", "is_read_only": " "}`);
     }
 
     for (const impl of def.getImplementing()) {

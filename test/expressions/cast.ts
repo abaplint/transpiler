@@ -86,4 +86,25 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("yes");
   });
 
+  it("CAST with LET", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    DATA mv TYPE i VALUE 7.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA obj TYPE REF TO object.
+  DATA ref TYPE REF TO lcl.
+  obj = NEW lcl( ).
+  ref = CAST lcl( LET o = obj IN o ).
+  WRITE / ref->mv.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("7");
+  });
+
 });

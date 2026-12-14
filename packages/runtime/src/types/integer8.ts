@@ -15,6 +15,14 @@ import {roundToBigInt} from "./_decimal";
 
 const digits = new RegExp(/^\s*-?\+?\d+\.?\d* *$/i);
 
+/** text that a move converts to int8, see set( ): blanks are 0, the sign may trail */
+export function isInteger8Text(value: string): boolean {
+  if (value.endsWith("-")) {
+    value = "-" + value.substring(0, value.length - 1);
+  }
+  return value.trim().length === 0 || digits.test(value);
+}
+
 /** the result of an operation in calculation type int8: outside -2^63 .. 2^63-1 it is CX_SY_ARITHMETIC_OVERFLOW */
 export function int8Result(value: bigint): Integer8 {
   if (value !== BigInt.asIntN(64, value)) {
