@@ -61,7 +61,16 @@ export class MethodImplementationTranspiler implements IStatementTranspiler {
 
           after += `let ${varPrefixed} = ${unique}?.${varName};\n`;
           if (identifier.getType().getQualifiedName() !== undefined && identifier.getType().getQualifiedName() !== "") {
-            after += `if (${varPrefixed}?.getQualifiedName === undefined || ${varPrefixed}.getQualifiedName() !== "${identifier.getType().getQualifiedName()?.toUpperCase()}") { ${varPrefixed} = undefined; }\n`;
+            // an actual with another type name is passed as it is when its technical type is the same,
+            // like a c LENGTH 1 for an abap_bool, so a reference to the parameter is a reference to the actual
+            const compatible = MethodImplementationTranspiler.sameTechnicalType(type, varPrefixed);
+            after += `if ((${varPrefixed}?.getQualifiedName === undefined || ${varPrefixed}.getQualifiedName() !== "${identifier.getType().getQualifiedName()?.toUpperCase()}")`
+              + (compatible ? ` && !(${compatible})` : "") + `) { ${varPrefixed} = undefined; }\n`;
+          } else if (type instanceof abaplint.BasicTypes.GenericObjectReferenceType) {
+            // REF TO object: an actual typed with an interface or a class is passed as a reference typed OBJECT,
+            // so a dynamic name reaches the components of the dynamic type, not only those of the actual's static type
+            const actual = `(${varPrefixed} instanceof abap.types.FieldSymbol ? ${varPrefixed}.getPointer() : ${varPrefixed})`;
+            after += `if (${actual} instanceof abap.types.ABAPObject && (${actual}.getQualifiedName() || "OBJECT").toUpperCase() !== "OBJECT") { ${varPrefixed} = undefined; }\n`;
           }
           after += `if (${varPrefixed} === undefined) { ${varPrefixed} = ${traversal.toType(identifier.getType())}.set(${unique}.${varName}); }\n`;
 
@@ -324,4 +333,34 @@ return SUPER_METHOD.call(this${input === "" ? "" : ", " + input});
     return undefined;
   }
 
+
+  /** a JavaScript condition, true when the value has the technical type of the elementary type,
+   *  undefined for any other type, then only the type name decides */
+  private static sameTechnicalType(type: abaplint.AbstractType, name: string): string | undefined {
+    const B = abaplint.BasicTypes;
+    if (type instanceof B.CharacterType) {
+      return `${name} instanceof abap.types.Character && ${name}.getLength() === ${type.getLength()}`;
+    } else if (type instanceof B.NumericType) {
+      return `${name} instanceof abap.types.Numc && ${name}.getLength() === ${type.getLength()}`;
+    } else if (type instanceof B.HexType) {
+      return `(${name} instanceof abap.types.Hex || ${name} instanceof abap.types.HexUInt8) && ${name}.getLength() === ${type.getLength()}`;
+    } else if (type instanceof B.PackedType) {
+      return `${name} instanceof abap.types.Packed && ${name}.getLength() === ${type.getLength()} && ${name}.getDecimals() === ${type.getDecimals()}`;
+    } else if (type instanceof B.IntegerType) {
+      return `${name} instanceof abap.types.Integer`;
+    } else if (type instanceof B.Integer8Type) {
+      return `${name} instanceof abap.types.Integer8`;
+    } else if (type instanceof B.StringType) {
+      return `${name} instanceof abap.types.String`;
+    } else if (type instanceof B.XStringType) {
+      return `${name} instanceof abap.types.XString`;
+    } else if (type instanceof B.FloatType) {
+      return `${name} instanceof abap.types.Float`;
+    } else if (type instanceof B.DateType) {
+      return `${name} instanceof abap.types.Date`;
+    } else if (type instanceof B.TimeType) {
+      return `${name} instanceof abap.types.Time`;
+    }
+    return undefined;
+  }
 }

@@ -16,20 +16,40 @@ type PointerType = INumeric | Table | ICharacter | ABAPObject | Integer8 | undef
 export class DataReference  {
   private pointer: PointerType;
   private readonly type: PointerType;
+  // REF TO data / REF TO any: the transpiler supplies a Character(4) as the type, this tells the two apart
+  private readonly generic: boolean;
 
-  public constructor(type: PointerType) {
+  public constructor(type: PointerType, extra?: {generic?: boolean}) {
     this.pointer = undefined;
     this.type = type;
+    this.generic = extra?.generic === true;
   }
 
   public clone(): DataReference {
-    const n = new DataReference(this.type);
+    const n = new DataReference(this.type, {generic: this.generic});
     n.pointer = this.pointer;
     return n;
   }
 
   public getType(): PointerType {
     return this.type;
+  }
+
+  public isGeneric(): boolean {
+    return this.generic;
+  }
+
+  /** MOVE (=) between data references, the source's static type must be the target's or more specific,
+   *  otherwise the kernel stops with OBJECTS_NOT_COMPATIBLE. Only decided where both static types are known,
+   *  structures and tables are compared by kind only */
+  private checkMove(source: DataReference) {
+    if (this.generic === true || this.type === undefined || source.getType() === undefined) {
+      return;
+    }
+    if (source.isGeneric() === true
+        || this.type.constructor !== source.getType()!.constructor) {
+      throw new Error("OBJECTS_NOT_COMPATIBLE");
+    }
   }
 
   public assign(pointer: PointerType) {
@@ -76,12 +96,14 @@ export class DataReference  {
 
   public set(value: any) {
     if (value instanceof DataReference) {
+      this.checkMove(value);
       this.pointer = value.getPointer();
       return this;
     } else if (value instanceof FieldSymbol) {
       if (value.getPointer() === undefined) {
         throw new Error("GETWA_NOT_ASSIGNED");
       } else if (value.getPointer() instanceof DataReference) {
+        this.checkMove(value.getPointer());
         this.pointer = value.getPointer().getPointer();
         return this;
       } else {

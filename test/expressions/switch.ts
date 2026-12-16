@@ -30,6 +30,33 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("foo");
   });
 
+  it("evaluates the operand once across WHEN and OR comparisons", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CLASS-DATA calls TYPE i.
+    CLASS-METHODS next RETURNING VALUE(result) TYPE i.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD next.
+    calls = calls + 1.
+    result = calls.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA(result) = SWITCH string( lcl=>next( )
+    WHEN 0 THEN 'zero'
+    WHEN 3 OR 1 THEN 'match'
+    ELSE 'other' ).
+  WRITE / result.
+  WRITE / lcl=>calls.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("match\n1");
+  });
+
   it("fallthrough", async () => {
     const code = `
 FORM foo.
@@ -185,6 +212,35 @@ START-OF-SELECTION.
     const f = new AsyncFunction("abap", js);
     await f(abap);
     expect(abap.console.get()).to.equal("10\n3\n0");
+  });
+
+  it("SWITCH with LET, the binding in the operand and in a result", async () => {
+    const code = `
+DATA lv_in TYPE i VALUE 2.
+DATA lv TYPE string.
+lv = SWITCH #( LET x = lv_in * 10 t = \`twenty\` IN x
+  WHEN 10 THEN \`ten\`
+  WHEN 20 THEN t
+  ELSE \`other\` ).
+WRITE / lv.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("twenty");
+  });
+
+  it("SWITCH with LET, a field symbol", async () => {
+    const code = `
+TYPES ty_t TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA lt TYPE ty_t.
+DATA lv TYPE string.
+lt = VALUE #( ( 1 ) ( 3 ) ).
+lv = SWITCH #( LET <c> = lt[ 2 ] IN <c> WHEN 3 THEN \`three\` ELSE \`other\` ).
+WRITE / lv.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("three");
   });
 
 });

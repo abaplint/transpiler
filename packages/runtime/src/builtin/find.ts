@@ -20,12 +20,19 @@ export function find(input: IFindInput) {
   let val = typeof input.val === "string" ? input.val : input.val.get();
 
   if (input.len !== undefined) {
-    throw new Error("transpiler find(), todo len");
+    // the search ends at off + len, a found offset still counts from the start of val
+    const off = position(input.off) ?? 0;
+    const len = position(input.len)!;
+    if (off < 0 || len < 0 || off + len > val.length) {
+      throwError("CX_SY_RANGE_OUT_OF_BOUNDS");
+    }
+    val = val.substring(0, off + len);
   }
 
   if (input.regex || input.pcre) {
-    if (input.off !== undefined) {
-      throw new Error("transpiler find(), todo off regex");
+    const regexOff = position(input.off) ?? 0;
+    if (regexOff < 0 || regexOff > val.length) {
+      throwError("CX_SY_RANGE_OUT_OF_BOUNDS");
     }
 
     const caseInput = typeof input.case === "string" ? input.case : input.case?.get();
@@ -39,9 +46,9 @@ export function find(input: IFindInput) {
     const flags = caseInput !== "X" ? "i" : "";
     const reg = ABAPRegExp.create(regex, flags);
 
-    const ret = val.match(reg)?.index;
+    const ret = val.substring(regexOff).match(reg)?.index;
     if (ret !== undefined) {
-      return new Integer().set(ret);
+      return new Integer().set(ret + regexOff);
     } else {
       return new Integer().set(-1);
     }

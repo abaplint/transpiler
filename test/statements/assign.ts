@@ -14,6 +14,39 @@ describe("Running statements - ASSIGN", () => {
     abap = new ABAP({console: new MemoryConsole()});
   });
 
+  for (const type of ["decfloat16", "decfloat34"]) {
+    it("ASSIGN " + type + " to a generic decfloat field symbol", async () => {
+      const code = `
+        DATA lv TYPE ${type}.
+        FIELD-SYMBOLS <df> TYPE decfloat.
+        ASSIGN lv TO <df>.
+        <df> = '1.5'.
+        WRITE / |{ lv }|.`;
+      const js = await run(code);
+      const f = new AsyncFunction("abap", js);
+      await f(abap);
+      expect(abap.console.get()).to.equal("1.5");
+    });
+  }
+
+  it("ASSIGN an integer via TYPE any to a generic decfloat field symbol", async () => {
+    const code = `
+      DATA lv TYPE i.
+      FIELD-SYMBOLS <any> TYPE any.
+      FIELD-SYMBOLS <df> TYPE decfloat.
+      ASSIGN lv TO <any>.
+      ASSIGN <any> TO <df>.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+    } catch(e) {
+      expect(e.toString()).to.contain("ASSIGN_TYPE_CONFLICT");
+      return;
+    }
+    expect.fail("assignment should fail");
+  });
+
   it("basic ASSIGN COMPONENT", async () => {
     const code = `
       TYPES: BEGIN OF ty_stru,
@@ -904,6 +937,168 @@ START-OF-SELECTION.
     const f = new AsyncFunction("abap", js);
     await f(abap);
     expect(abap.console.getTrimmed()).to.equal("0");
+  });
+
+  it("dynamic name, a reference typed with an interface reaches only that interface's components", async () => {
+    // as on an ABAP Platform system: an interface reference reaches the components of its
+    // interface, a class or OBJECT reference every component of the dynamic type
+    const code = `
+INTERFACE lif_inner.
+  DATA inner TYPE i.
+ENDINTERFACE.
+
+INTERFACE lif_outer.
+  INTERFACES lif_inner.
+  DATA outer TYPE i.
+ENDINTERFACE.
+
+CLASS lcl_super DEFINITION.
+  PUBLIC SECTION.
+    DATA base TYPE i.
+ENDCLASS.
+CLASS lcl_super IMPLEMENTATION.
+ENDCLASS.
+
+CLASS lcl_impl DEFINITION INHERITING FROM lcl_super.
+  PUBLIC SECTION.
+    INTERFACES lif_outer.
+    DATA own TYPE i.
+    DATA ref TYPE REF TO lif_outer.
+ENDCLASS.
+CLASS lcl_impl IMPLEMENTATION.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA li TYPE REF TO lif_outer.
+  DATA lo_super TYPE REF TO lcl_super.
+  DATA lo_obj TYPE REF TO object.
+  DATA lo_impl TYPE REF TO lcl_impl.
+  DATA lt_names TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
+  DATA lv_name TYPE string.
+  FIELD-SYMBOLS <any> TYPE any.
+
+  CREATE OBJECT lo_impl.
+  lo_impl->ref = lo_impl.
+  li = lo_impl.
+  lo_super = lo_impl.
+  lo_obj = lo_impl.
+
+  APPEND 'LI->OUTER' TO lt_names.
+  APPEND 'li->outer' TO lt_names.
+  APPEND 'LI->LIF_OUTER~OUTER' TO lt_names.
+  APPEND 'LI->LIF_INNER~INNER' TO lt_names.
+  APPEND 'LI->INNER' TO lt_names.
+  APPEND 'LI->LIF_OUTER~INNER' TO lt_names.
+  APPEND 'LI->OWN' TO lt_names.
+  APPEND 'LI->BASE' TO lt_names.
+  APPEND 'LO_SUPER->OWN' TO lt_names.
+  APPEND 'LO_SUPER->LIF_OUTER~OUTER' TO lt_names.
+  APPEND 'LO_SUPER->OUTER' TO lt_names.
+  APPEND 'LO_OBJ->OWN' TO lt_names.
+  APPEND 'LO_OBJ->LIF_INNER~INNER' TO lt_names.
+  APPEND 'LO_OBJ->REF->OUTER' TO lt_names.
+  APPEND 'LO_OBJ->REF->OWN' TO lt_names.
+  LOOP AT lt_names INTO lv_name.
+    UNASSIGN <any>.
+    ASSIGN (lv_name) TO <any>.
+    WRITE / |{ lv_name } { sy-subrc }|.
+  ENDLOOP.
+
+  ASSIGN li->('OWN') TO <any>.
+  WRITE / |li->('OWN') { sy-subrc }|.
+  ASSIGN li->('OUTER') TO <any>.
+  WRITE / |li->('OUTER') { sy-subrc }|.
+  ASSIGN lo_super->('OWN') TO <any>.
+  WRITE / |lo_super->('OWN') { sy-subrc }|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed()).to.equal(`LI->OUTER 0
+li->outer 0
+LI->LIF_OUTER~OUTER 0
+LI->LIF_INNER~INNER 0
+LI->INNER 4
+LI->LIF_OUTER~INNER 4
+LI->OWN 4
+LI->BASE 4
+LO_SUPER->OWN 0
+LO_SUPER->LIF_OUTER~OUTER 0
+LO_SUPER->OUTER 4
+LO_OBJ->OWN 0
+LO_OBJ->LIF_INNER~INNER 0
+LO_OBJ->REF->OUTER 0
+LO_OBJ->REF->OWN 4
+li->('OWN') 4
+li->('OUTER') 0
+lo_super->('OWN') 0`);
+  });
+
+  it("dynamic name, an IMPORTING parameter typed REF TO object reaches every component, also when the actual is an interface reference", async () => {
+    const code = `
+INTERFACE lif_inner.
+  DATA inner TYPE i.
+ENDINTERFACE.
+
+INTERFACE lif_intf.
+  INTERFACES lif_inner.
+  DATA outer TYPE i.
+ENDINTERFACE.
+
+CLASS lcl_impl DEFINITION.
+  PUBLIC SECTION.
+    INTERFACES lif_intf.
+    DATA own TYPE i.
+    CLASS-METHODS by_ref IMPORTING obj TYPE REF TO object.
+    CLASS-METHODS inner IMPORTING obj TYPE REF TO lif_inner.
+    CLASS-METHODS by_value IMPORTING VALUE(obj) TYPE REF TO object.
+    CLASS-METHODS changing CHANGING obj TYPE REF TO object.
+ENDCLASS.
+CLASS lcl_impl IMPLEMENTATION.
+  METHOD by_ref.
+    FIELD-SYMBOLS <any> TYPE any.
+    ASSIGN obj->('OWN') TO <any>.
+    WRITE / |by_ref { sy-subrc }|.
+  ENDMETHOD.
+  METHOD inner.
+    FIELD-SYMBOLS <any> TYPE any.
+    ASSIGN obj->('INNER') TO <any>.
+    WRITE / |inner { sy-subrc }|.
+    ASSIGN obj->('OWN') TO <any>.
+    WRITE / |inner own { sy-subrc }|.
+  ENDMETHOD.
+  METHOD by_value.
+    FIELD-SYMBOLS <any> TYPE any.
+    ASSIGN obj->('OWN') TO <any>.
+    WRITE / |by_value { sy-subrc }|.
+  ENDMETHOD.
+  METHOD changing.
+    FIELD-SYMBOLS <any> TYPE any.
+    ASSIGN obj->('OWN') TO <any>.
+    WRITE / |changing { sy-subrc }|.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA li TYPE REF TO lif_intf.
+  DATA lo TYPE REF TO object.
+  FIELD-SYMBOLS <li> TYPE any.
+  CREATE OBJECT li TYPE lcl_impl.
+  lcl_impl=>by_ref( li ).
+  ASSIGN li TO <li>.
+  lcl_impl=>by_ref( <li> ).
+  lcl_impl=>inner( li ).
+  lcl_impl=>by_value( li ).
+  lo = li.
+  lcl_impl=>changing( CHANGING obj = lo ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.getTrimmed()).to.equal(`by_ref 0
+by_ref 0
+inner 0
+inner own 4
+by_value 0
+changing 0`);
   });
 
   it("interfaced field name", async () => {

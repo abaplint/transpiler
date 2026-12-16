@@ -80,6 +80,9 @@ export interface ITranspilerOptions {
     seosubcodf?: boolean;
     /** insert into SEOSUBCOTX, skips if equals false */
     seosubcotx?: boolean;
+    /** insert the ICF service tree of the SICF objects into ICFSERVICE, ICFSERVLOC, ICFHANDLER
+     * and ICFDOCU, the tables of express-icf-shim, skips if equals false */
+    sicf?: boolean;
     /** insert into TADIR, skips if equals false */
     tadir?: boolean;
     /** insert into WWWPARAMS, skips if equals false */

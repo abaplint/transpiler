@@ -282,10 +282,11 @@ export class SourceTranspiler implements IExpressionTranspiler {
         ret.appendChunk(new ReduceBodyTranspiler().transpile(typ, reduceBody, traversal));
       } else if (c instanceof Nodes.TokenNode && c.getFirstToken().getStr().toUpperCase() === "REF") {
         const infer = node.findDirectExpression(Expressions.TypeNameOrInfer);
-        if (infer?.concatTokens() !== "#") {
-          throw new Error("transpiler: REF # todo1");
+        if (infer === undefined) {
+          throw new Error("transpiler: REF, TypeNameOrInfer not found");
         }
         const scope = traversal.findCurrentScopeByToken(infer.getFirstToken());
+        // also REF type( dobj ), the syntax check records the type of the reference for # and for a type
         const inferType = traversal.lookupInferred(infer, scope);
         if (inferType === undefined) {
           throw new Error("transpiler: REF # todo, lookupInferred, " + node.concatTokens());

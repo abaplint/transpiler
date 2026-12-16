@@ -3,7 +3,7 @@ import {throwError} from "../throw_error";
 import {Integer, Integer8} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
-import {parse} from "./_parse";
+import {parseOperand} from "./_parse";
 import {asFloat, int8Value, int8ZeroDivisor, isFloatWithInteger8} from "./_float_integer8";
 import {checkDivisor, isPackedCalculation, packedResult, toDecimal} from "./_decfloat";
 import {divDecimal} from "../types/_decimal";
@@ -37,8 +37,8 @@ export function div(left: INumeric | ICharacter | Integer8 | string | number, ri
     return int8Result(div);
   }
 
-  const l = parse(left);
-  const r = parse(right);
+  const l = parseOperand(left);
+  const r = parseOperand(right);
   if (r === 0) {
     if (l === 0) {
       return new Integer().set(0);
@@ -48,6 +48,9 @@ export function div(left: INumeric | ICharacter | Integer8 | string | number, ri
   } else {
     // floor only for a positive divisor; for a negative one the quotient
     // rounds up, so that the remainder a - b * ( a DIV b ) is not negative
-    return new Integer().set(r > 0 ? Math.floor(l / r) : -Math.floor(l / -r));
+    // not checked against the range of i, p DIV 100 into a p target is not an i;
+    // -2147483648 DIV -1 into an i raises at the target
+    return Integer.arithmeticResult(r > 0 ? Math.floor(l / r) : -Math.floor(l / -r));
   }
 }
+

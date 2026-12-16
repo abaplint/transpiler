@@ -1,5 +1,5 @@
 import * as abaplint from "@abaplint/core";
-import {IOutputFile, ITranspilerOptions} from "../types";
+import {IOutputFile, ITranspilerOptions, UnknownTypesEnum} from "../types";
 import {Traversal} from "../traversal";
 import {Requires} from "../requires";
 import {Rearranger} from "../rearranger";
@@ -7,6 +7,7 @@ import {Chunk} from "../chunk";
 import {OutputLayout, importPath} from "../output_layout";
 import {TypeFactoryRegistry} from "../type_factory_registry";
 import {findProgramIncludes} from "../program_includes";
+import {Validation} from "../validation";
 
 interface IDeferredLocals {
   /** the module of the global class */
@@ -43,6 +44,13 @@ export class HandleABAP {
     if (obj instanceof abaplint.Objects.Program && obj.isInclude() === true) {
       // includes are only compiled along with the programs where its used?
       return [];
+    }
+
+    if (obj instanceof abaplint.Objects.Class && this.options?.unknownTypes === UnknownTypesEnum.runtimeError) {
+      const unknownSuper = Validation.findUnknownSuperClass(reg, obj);
+      if (unknownSuper !== undefined) {
+        return this.finish(obj, [this.buildVoidClass(obj, unknownSuper)], typeFactories);
+      }
     }
 
     const spaghetti = new abaplint.SyntaxLogic(reg, obj).run().spaghetti;
@@ -117,6 +125,10 @@ export class HandleABAP {
 
     ret = this.rearrangeClassLocals(obj, ret);
 
+    return this.finish(obj, ret, typeFactories);
+  }
+
+  private finish(obj: abaplint.ABAPObject, ret: IOutputFile[], typeFactories: Map<string, TypeFactoryRegistry>): IOutputFile[] {
     for (const output of ret) {
       const registry = typeFactories.get(output.filename);
       const code = registry?.finalize(output.chunk) ?? "";
@@ -134,6 +146,36 @@ export class HandleABAP {
     return ret;
   }
 
+  /** abaplint cannot read a class whose super class is not known, so with unknownTypes = runtimeError
+   * the class is a stand-in: creating an instance or calling a static method fails when it runs, as with
+   * other void types. Its locals and test classes are not transpiled */
+  private buildVoidClass(obj: abaplint.Objects.Class, superClass: string): IOutputFile {
+    const name = Traversal.escapeNamespace(obj.getName().toLowerCase())!;
+    const error = `throw new Error("Void type: ${superClass.toUpperCase()}");`;
+    const methods = (obj.getClassDefinition()?.methods ?? [])
+      .map(m => m.name.toLowerCase())
+      .filter(m => m !== "constructor" && m !== "class_constructor")
+      .map(m => `static async ${Traversal.escapeNamespace(m)}() {\n${error}\n}\n`);
+    const code = `class ${name} {
+static STATIC_SUPER = undefined;
+static INTERNAL_TYPE = 'CLAS';
+static INTERNAL_NAME = '${obj.getName().toUpperCase()}';
+static IMPLEMENTED_INTERFACES = [];
+static ATTRIBUTES = {};
+static METHODS = {};
+async constructor_(INPUT) {
+${error}
+}
+${methods.join("")}}
+abap.Classes['${obj.getName().toUpperCase()}'] = ${name};`;
+    return {
+      object: {name: obj.getName(), type: obj.getType()},
+      filename: obj.getMainABAPFile()!.getFilename().replace(".abap", ".mjs").toLowerCase(),
+      chunk: new Chunk(code),
+      requires: [],
+      exports: [name],
+    };
+  }
 
   /** merges the locals def and imp into one mjs file */
   private rearrangeClassLocals(obj: abaplint.ABAPObject, output: IOutputFile[]): IOutputFile[] {

@@ -1,7 +1,8 @@
 import {ICharacter} from "../types/_character";
 import {String} from "../types/string";
 import {INumeric} from "../types/_numeric";
-// import {throwError} from "../throw_error";
+import {throwError} from "../throw_error";
+import {position} from "./_position";
 
 export interface IShiftRight {
   val: ICharacter | string,
@@ -19,9 +20,18 @@ export function shift_right(input: IShiftRight): ICharacter {
       val = val.substr(0, val.length - sub.length);
     }
   } else if (input.places) {
-    throw new Error("shift_right todo");
+    // the characters at the right end are dropped, as shift_left( ) drops them at the left
+    const places = position(input.places)!;
+    if (places > val.length) {
+      throwError("CX_SY_RANGE_OUT_OF_BOUNDS");
+    }
+    val = val.substring(0, val.length - places);
   } else if (input.circular) {
-    throw new Error("shift_right todo");
+    // the characters at the right end move to the front
+    if (val.length > 0) {
+      const rightShifts = position(input.circular)! % val.length;
+      val = val.slice(val.length - rightShifts) + val.slice(0, val.length - rightShifts);
+    }
   } else {
     return shift_right({val: input.val, sub: " "});
   }

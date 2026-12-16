@@ -3,22 +3,18 @@ import {Character, DecFloat34, FieldSymbol, Float, Hex, Integer, Integer8, Packe
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {String} from "../types/string";
-import {parse} from "./_parse";
+import {isIntegerCharacter, parseOperand} from "./_parse";
 import {asFloat, int8Value, isFloatWithInteger8} from "./_float_integer8";
 import {decFloat34Result, isDecFloat34Operand, isPackedCalculation, packedDecimals, packedResult, toDecimal} from "./_decfloat";
 import {addDecimal} from "../types/_decimal";
 import {packedCalculation} from "./_packed";
-
-function isIntegerCharacter(value: String | Character): boolean {
-  return value.get().trim().length > 0 && Number.isInteger(Number(value.get()));
-}
 
 export function add(left: INumeric | ICharacter | string | number | Float | Integer | Hex | FieldSymbol,
                     right: INumeric | ICharacter | string | number  | Float | Integer | Hex | FieldSymbol):
   Integer | Integer8 | Float | DecFloat34 | Packed {
 
   if (left instanceof Integer && right instanceof Integer) {
-    return new Integer().set(left.get() + right.get());
+    return Integer.arithmeticResult(left.get() + right.get());
   } else if (left instanceof Float && right instanceof Float) {
     // Two floats fall through the rest of the chain to exactly this, and
     // float arithmetic is the most common thing there is: the remaining type
@@ -36,22 +32,22 @@ export function add(left: INumeric | ICharacter | string | number | Float | Inte
   }
   if (typeof left === "number" && typeof right === "number"
       && Number.isInteger(left) && Number.isInteger(right)) {
-    return new Integer().set(left + right);
+    return Integer.arithmeticResult(left + right);
 
   } else if (typeof left === "number" && Number.isInteger(left) && right instanceof Integer) {
-    return new Integer().set(left + right.get());
+    return Integer.arithmeticResult(left + right.get());
   } else if (typeof right === "number" && Number.isInteger(right) && left instanceof Integer) {
-    return new Integer().set(left.get() + right);
+    return Integer.arithmeticResult(left.get() + right);
 
   } else if ((left instanceof String || left instanceof Character) && isIntegerCharacter(left) && right instanceof Integer) {
-    return new Integer().set(Number.parseInt(left.get(), 10) + right.get()).clearIntegerCalculationType();
+    return Integer.arithmeticResult(Number.parseInt(left.get(), 10) + right.get()).clearIntegerCalculationType();
   } else if ((right instanceof String || right instanceof Character) && isIntegerCharacter(right) && left instanceof Integer) {
-    return new Integer().set(left.get() + Number.parseInt(right.get(), 10)).clearIntegerCalculationType();
+    return Integer.arithmeticResult(left.get() + Number.parseInt(right.get(), 10)).clearIntegerCalculationType();
   } else if ((left instanceof String || left instanceof Character)
       && (right instanceof String || right instanceof Character)
       && isIntegerCharacter(left)
       && isIntegerCharacter(right)) {
-    return new Integer().set(Number.parseInt(left.get(), 10) + Number.parseInt(right.get(), 10)).clearIntegerCalculationType();
+    return Integer.arithmeticResult(Number.parseInt(left.get(), 10) + Number.parseInt(right.get(), 10)).clearIntegerCalculationType();
   } else if (isFloatWithInteger8(left, right)) {
     return add(asFloat(left), asFloat(right));
   } else if (left instanceof Integer8 || right instanceof Integer8) {
@@ -72,6 +68,6 @@ export function add(left: INumeric | ICharacter | string | number | Float | Inte
     return add(left, right.getPointer());
   }
 
-  const ret = new Float().set(parse(left) + parse(right));
+  const ret = new Float().set(parseOperand(left) + parseOperand(right));
   return ret;
 }

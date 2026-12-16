@@ -438,4 +438,68 @@ WRITE / result.`;
     expect(abap.console.get()).to.equal("a\\.b\na<.>b\na$b");
   });
 
+  it("replace, occ = 1, the first occurrence", async () => {
+    const code = `
+    DATA result TYPE string.
+    result = replace( val = \`a-b-a\` sub = \`a\` with = \`x\` occ = 1 ).
+    WRITE result.`;
+    expect(await output(code)).to.equal("x-b-a");
+  });
+
+  it("replace, occ = 2, the second occurrence", async () => {
+    const code = `
+    DATA result TYPE string.
+    result = replace( val = \`a-b-a-a\` sub = \`a\` with = \`x\` occ = 2 ).
+    WRITE result.`;
+    expect(await output(code)).to.equal("a-b-x-a");
+  });
+
+  it("replace, occ = -1, the last occurrence", async () => {
+    const code = `
+    DATA result TYPE string.
+    result = replace( val = \`a-b-a-a\` sub = \`a\` with = \`x\` occ = -1 ).
+    WRITE result.`;
+    expect(await output(code)).to.equal("a-b-a-x");
+  });
+
+  it("replace, occ = -2, the second occurrence from the end", async () => {
+    const code = `
+    DATA result TYPE string.
+    result = replace( val = \`a-b-a-a\` sub = \`a\` with = \`x\` occ = -2 ).
+    WRITE result.`;
+    expect(await output(code)).to.equal("a-b-x-a");
+  });
+
+  it("replace, occ beyond the occurrences, the value as it is", async () => {
+    const code = `
+    DATA result TYPE string.
+    result = replace( val = \`a-b-a\` sub = \`a\` with = \`x\` occ = 3 ).
+    WRITE result.`;
+    expect(await output(code)).to.equal("a-b-a");
+  });
+
+  it("replace, occ = 2 with regex and a group", async () => {
+    const code = `
+    DATA result TYPE string.
+    result = replace( val = \`k1=v1;k2=v2\` regex = \`(\\w)(\\d)\` with = \`$2$1\` occ = 2 ).
+    WRITE result.`;
+    expect(await output(code)).to.equal("k1=1v;k2=v2");
+  });
+
+  it("replace, occ = -1 with regex and $0", async () => {
+    const code = `
+    DATA result TYPE string.
+    result = replace( val = \`ab-cd-ef\` regex = \`[a-z]+\` with = \`<$0>\` occ = -1 ).
+    WRITE result.`;
+    expect(await output(code)).to.equal("ab-cd-<ef>");
+  });
+
+  it("replace, occ = 2, the with text is not read as a pattern", async () => {
+    const code = `
+    DATA result TYPE string.
+    result = replace( val = \`a.a.a\` sub = \`.\` with = \`$&\` occ = 2 ).
+    WRITE result.`;
+    expect(await output(code)).to.equal("a.a$&a");
+  });
+
 });

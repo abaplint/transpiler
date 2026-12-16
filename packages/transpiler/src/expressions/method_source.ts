@@ -10,20 +10,31 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
   private prepend: string;
   private readonly privatePrefix: boolean;
   private readonly isCall: boolean;
+  private readonly checkedParameters: string[];
 
   /** @param isCall set to false when building a reference to the method instead of calling it,
-   *                eg. SET HANDLER, where the reference is not dereferenced until the event is raised */
-  public constructor(prepend?: string, privatePrefix = false, isCall = true) {
+   *                eg. SET HANDLER, where the reference is not dereferenced until the event is raised
+   *  @param checkedParameters for a dynamic method name, the parameters whose actual the runtime compares
+   *                with the type of the formal, see abap.dynamicCallLookup */
+  public constructor(prepend?: string, privatePrefix = false, isCall = true, checkedParameters: string[] = []) {
     this.prepend = (prepend || "") + "await ";
     this.privatePrefix = privatePrefix;
     this.isCall = isCall;
+    this.checkedParameters = checkedParameters;
+  }
+
+  private checkedArgument(): string {
+    if (this.checkedParameters.length === 0) {
+      return "";
+    }
+    return ", [" + this.checkedParameters.map(p => JSON.stringify(p)).join(", ") + "]";
   }
 
   /** (name)=>: the class of a dynamic static call, a local class of the program first, as CREATE OBJECT ... TYPE (name),
    *  then a global class. name is the JS code of the name. Returns the JS name of a variable holding the class */
   private dynamicClass(name: string, ret: Chunk, traversal: Traversal): string {
     const id = UniqueIdentifier.get();
-    ret.appendString(`const ${id} = abap.Classes["${traversal.buildPrefix()}" + ${name}.trimEnd()] ?? abap.Classes[${name}.trimEnd()];\n`);
+    ret.appendString(`const ${id} = abap.dynamicClassLookup("${traversal.buildPrefix()}", ${name});\n`);
     return id;
   }
 
@@ -48,7 +59,8 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
           call = this.dynamicClass(t, ret, traversal);
           ret.appendString(`if (${call} === undefined) { if (${illegalClass} === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_CLASS not found"; } else {throw new ${illegalClass}(); } }\n`);
         } else if (second.get() instanceof Expressions.Constant) {
-          call = this.dynamicClass(second.getFirstToken().getStr(), ret, traversal);
+          // the constant as a value, a backslash in an absolute type name, '\CLASS=ZCL_FOO', is escaped
+          call = this.dynamicClass(traversal.traverse(second).getCode() + ".get()", ret, traversal);
           ret.appendString(`if (${call} === undefined) { if (${illegalClass} === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_CLASS not found"; } else {throw new ${illegalClass}(); } }\n`);
 
           const name = children[i + 2];
@@ -71,7 +83,7 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
             call = "this";
           }
 
-          call = `abap.dynamicCallLookup(${call}, ${traversal.traverse(second).getCode()})`;
+          call = `abap.dynamicCallLookup(${call}, ${traversal.traverse(second).getCode()}${this.checkedArgument()})`;
         } else if (second.get() instanceof Expressions.Constant) {
           if (call.endsWith(".")) {
             call = call.substring(0, call.length - 1);
@@ -80,7 +92,7 @@ export class MethodSourceTranspiler implements IExpressionTranspiler {
             call = "this";
           }
           const methodName = second.getFirstToken().getStr().replace(/[\'\`]/g, "").toLowerCase().replace("~", "$").trimEnd();
-          call = `abap.dynamicCallLookup(${call}, "${methodName}")`;
+          call = `abap.dynamicCallLookup(${call}, "${methodName}"${this.checkedArgument()})`;
         } else {
           ret.appendString("MethodSourceTranspiler-Unexpected");
         }

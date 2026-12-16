@@ -1,8 +1,10 @@
 import {Expressions, Nodes} from "@abaplint/core";
+import {UniqueIdentifier} from "../unique_identifier";
 import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
 import {TypeNameOrInfer} from "./type_name_or_infer";
 import {SourceTranspiler} from "./source";
+import {LetTranspiler} from "./let";
 
 export class SwitchBodyTranspiler {
 
@@ -10,8 +12,6 @@ export class SwitchBodyTranspiler {
 
     if (!(typ.get() instanceof Expressions.TypeNameOrInfer)) {
       throw new Error("SwitchBodyTranspiler, Expected TypeNameOrInfer");
-    } else if (body.findDirectExpression(Expressions.Let)) {
-      throw new Error("SwitchBodyTranspiler, Let not supported, todo");
     }
 
     type whenThenType = {whenOr: Nodes.ExpressionNode[], then: Nodes.ExpressionNode | undefined};
@@ -54,6 +54,15 @@ export class SwitchBodyTranspiler {
     ret.appendString("(" + target + ".set(");
     ret.appendString("await (async () => {\n");
 
+    const llet = body.findDirectExpression(Expressions.Let);
+    if (llet) {
+      // the LET bindings are visible in the operand and in the results
+      ret.appendString(new LetTranspiler().transpile(llet, traversal).getCode() + "\n");
+    }
+
+    const operand = UniqueIdentifier.get();
+    ret.appendString(`const ${operand} = ${source.getCode()};\n`);
+
     for (const wto of whenThenOr) {
       let thenValue: string;
       if (wto.then?.get() instanceof Expressions.Source) {
@@ -73,7 +82,7 @@ export class SwitchBodyTranspiler {
           throw new Error("SwitchBodyTranspiler, Expected Source2, todo, " + thenOr.get().constructor.name);
         }
 
-        ret.appendString(`if (abap.compare.eq(${source.getCode()}, ${condition})) { ${thenValue} }\n`);
+        ret.appendString(`if (abap.compare.eq(${operand}, ${condition})) { ${thenValue} }\n`);
       }
     }
 

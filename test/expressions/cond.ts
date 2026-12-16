@@ -153,4 +153,18 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("10\n2\n3");
   });
 
+  it("COND with LET, a field symbol", async () => {
+    const code = `
+TYPES ty_t TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA lt TYPE ty_t.
+DATA lv TYPE string.
+lt = VALUE #( ( 7 ) ).
+lv = COND #( LET <c> = lt[ 1 ] IN WHEN <c> > 5 THEN \`big\` ELSE \`small\` ).
+WRITE / lv.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("big");
+  });
+
 });

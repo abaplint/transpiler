@@ -1,4 +1,4 @@
-import {ABAPObject, Character, DataReference, Date, DecFloat16, DecFloat34, FieldSymbol, Float, HashedTable, Hex, HexUInt8, Integer, Integer8, Numc, Packed, String, Structure, Table, TableAccessType, Time, XString} from "../types";
+import {ABAPObject, Character, DataReference, Date, DecFloat, DecFloat16, DecFloat34, FieldSymbol, Float, HashedTable, Hex, HexUInt8, Integer, Integer8, Numc, Packed, String, Structure, Table, TableAccessType, Time, XString} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {ABAP} from "..";
@@ -17,6 +17,51 @@ export interface IAssignInput {
   // ASSIGN source INCREMENT increment TO <fs> RANGE range.
   increment?: INumeric,
   range?: any,
+}
+
+/** the interface an object reference is typed with, undefined for a reference typed with a class or OBJECT */
+function staticInterface(ref: ABAPObject): {name: string, intf: any} | undefined {
+  const name = ref.getQualifiedName()?.toUpperCase();
+  if (name === undefined || name === "OBJECT") {
+    return undefined;
+  }
+  // local names are short, RTTI carries the declaring program or class pool
+  const scope = ref.getRTTIName()?.toUpperCase().match(/^\\(PROGRAM|CLASS-POOL)=([^\\]+)/);
+  const prefix = scope ? (scope[1] === "PROGRAM" ? "PROG" : "CLAS") + "-" + scope[2] + "-" : "";
+  const intf = abap.Classes[prefix + name] || abap.Classes[name];
+  return intf?.INTERNAL_TYPE === "INTF" ? {name, intf} : undefined;
+}
+
+/** the interface and the interfaces it includes, transitively */
+function includedInterfaces(intf: any, name: string, found = new Set<string>()): Set<string> {
+  if (found.has(name)) {
+    return found;
+  }
+  found.add(name);
+  const internalName: string = intf?.INTERNAL_NAME || "";
+  const prefix = internalName.substring(0, internalName.lastIndexOf("-") + 1);
+  for (const i of (intf?.IMPLEMENTED_INTERFACES || []) as string[]) {
+    includedInterfaces(abap.Classes[prefix + i] || abap.Classes[i], i.toUpperCase(), found);
+  }
+  return found;
+}
+
+/** A dynamic name through a reference typed with an interface reaches the components of that
+ *  interface only, not the other components of the object's class: ATTR is the interface's
+ *  INTF~ATTR, an attribute or an alias of its own, and INTF~ATTR names the interface or one it
+ *  includes. Through a class or OBJECT reference the dynamic type counts, so nothing changes there.
+ *  Returns the component to look up, undefined when the interface has no such component */
+function interfaceComponent(ref: ABAPObject, component: string): string | undefined {
+  const typed = staticInterface(ref);
+  if (typed === undefined) {
+    return component;
+  }
+  const tilde = component.indexOf("~");
+  if (tilde < 0) {
+    return typed.name + "~" + component;
+  }
+  const owner = component.substring(0, tilde).toUpperCase();
+  return includedInterfaces(typed.intf, typed.name).has(owner) ? component : undefined;
 }
 
 interface ILayoutEntry {
@@ -154,6 +199,14 @@ function checkTypeConflict(target: FieldSymbol, source: any, casting: boolean | 
     return;
   }
 
+  if (targetType instanceof DecFloat && casting !== true) {
+    // DecFloat16 extends DecFloat34.
+    if (!(source instanceof DecFloat34)) {
+      throw new Error("ASSIGN_TYPE_CONFLICT");
+    }
+    return;
+  }
+
   const targetKind = tableKind(targetType);
   if (targetKind !== undefined) {
     const sourceKind = tableKind(source);
@@ -253,9 +306,16 @@ export function assign(input: IAssignInput) {
               abap.builtin.sy.get().subrc.set(4);
               return;
             }
+            const component = sourceContainer instanceof ABAPObject
+              ? interfaceComponent(sourceContainer, s.trimEnd())
+              : s;
+            if (component === undefined) {
+              abap.builtin.sy.get().subrc.set(4);
+              return;
+            }
             const componentName = sourceContainer instanceof Structure
-              ? s.toLowerCase()
-              : s.toLowerCase().replace(/[~\\/]/g, "$");
+              ? component.toLowerCase()
+              : component.toLowerCase().replace(/[~\\/]/g, "$");
             let next = source[componentName as any];
             if (next === undefined && source.FRIENDS_ACCESS_INSTANCE !== undefined) {
               // it might be private, note this currently does not respect encapsulation properly

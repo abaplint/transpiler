@@ -1,5 +1,6 @@
 import {ABAP, MemoryConsole} from "../../packages/runtime/src";
-import {AsyncFunction, runFiles} from "../_utils";
+import {expect} from "chai";
+import {AsyncFunction, compileFiles, runFiles} from "../_utils";
 
 let abap: ABAP;
 
@@ -648,6 +649,76 @@ START-OF-SELECTION.
   ASSERT ref->off( ) = 0.
   ASSERT ref->on( 5 ) = 5.
   ASSERT lcl_sub=>stat( ) = 1.`);
+  });
+
+  it("super->constructor( ) in a class without a superclass does nothing", async () => {
+    await execute(`
+CLASS lcl_root DEFINITION.
+  PUBLIC SECTION.
+    DATA mv TYPE i.
+    METHODS constructor.
+ENDCLASS.
+CLASS lcl_root IMPLEMENTATION.
+  METHOD constructor.
+    super->constructor( ).
+    mv = 1.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA ref TYPE REF TO lcl_root.
+  ref = NEW #( ).
+  ASSERT ref->mv = 1.`);
+  });
+
+  it("super->constructor( ) in a class without a superclass, called from its subclass", async () => {
+    await execute(`
+CLASS lcl_root DEFINITION.
+  PUBLIC SECTION.
+    DATA mv TYPE i.
+    METHODS constructor.
+ENDCLASS.
+CLASS lcl_root IMPLEMENTATION.
+  METHOD constructor.
+    super->constructor( ).
+    mv = mv + 1.
+  ENDMETHOD.
+ENDCLASS.
+
+CLASS lcl_sub DEFINITION INHERITING FROM lcl_root.
+  PUBLIC SECTION.
+    METHODS constructor.
+ENDCLASS.
+CLASS lcl_sub IMPLEMENTATION.
+  METHOD constructor.
+    super->constructor( ).
+    mv = mv + 10.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA ref TYPE REF TO lcl_sub.
+  ref = NEW #( ).
+  ASSERT ref->mv = 11.`);
+  });
+
+  it("super->constructor( ) in a global class without a superclass", async () => {
+    const clas = `CLASS zcl_root_super DEFINITION PUBLIC FINAL CREATE PUBLIC.
+  PUBLIC SECTION.
+    DATA mv TYPE i.
+    METHODS constructor.
+ENDCLASS.
+CLASS zcl_root_super IMPLEMENTATION.
+  METHOD constructor.
+    super->constructor( ).
+    mv = 1.
+  ENDMETHOD.
+ENDCLASS.`;
+    const result = await compileFiles([{filename: "zcl_root_super.clas.abap", contents: clas}]);
+    const js = result.objects[0].chunk.getCode()
+      + "\nconst ref = await (new zcl_root_super()).constructor_();\nreturn ref.mv.get();";
+    const f = new AsyncFunction("abap", js);
+    expect(await f(abap)).to.equal(1);
   });
 
 });

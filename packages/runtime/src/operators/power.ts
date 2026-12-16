@@ -1,7 +1,7 @@
 import {Float, Integer8} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
-import {parse} from "./_parse";
+import {parseOperand} from "./_parse";
 import {asFloat, int8Value, isFloatWithInteger8} from "./_float_integer8";
 
 export function power(left: INumeric | ICharacter | Integer8 | string | number, right: INumeric | ICharacter | Integer8 | string | number) {
@@ -14,5 +14,5 @@ export function power(left: INumeric | ICharacter | Integer8 | string | number, 
     return new Integer8().set(l ** r);
   }
 
-  return new Float().set(Math.pow(parse(left), parse(right)));
+  return new Float().set(Math.pow(parseOperand(left), parseOperand(right)));
 }

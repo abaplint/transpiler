@@ -3,7 +3,7 @@ import {throwError} from "../throw_error";
 import {Float, Integer, Integer8} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
-import {parse} from "./_parse";
+import {parseOperand} from "./_parse";
 import {asFloat, int8Value, int8ZeroDivisor, isFloatWithInteger8} from "./_float_integer8";
 import {checkDivisor, decFloat34Result, isDecFloat34Operand, isPackedCalculation, packedResult, toDecimal} from "./_decfloat";
 import {divideDecimal} from "../types/_decimal";
@@ -39,8 +39,8 @@ export function divide(left: INumeric | ICharacter | Integer8 | string | number,
     return int8Result(l / r);
   }
 
-  const r = parse(right);
-  const l = parse(left);
+  const r = parseOperand(right);
+  const l = parseOperand(left);
 
   if (r === 0) {
     if (l === 0) {

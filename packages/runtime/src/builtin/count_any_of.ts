@@ -1,23 +1,14 @@
 import {Integer} from "../types";
-import {ICharacter} from "../types/_character";
+import {AnyOfInput, anyOfRange} from "./_any_of";
 
-type countAnyOfInput = {
-  val: ICharacter,
-  sub: ICharacter,
-};
-
-export function count_any_of(input: countAnyOfInput) {
+/** The number of characters of val, in the range off/len, that occur in sub */
+export function count_any_of(input: AnyOfInput) {
+  const {range, chars} = anyOfRange(input);
   let found = 0;
-
-  const val = input.val.get();
-  const sub = input.sub.get();
-
-  if (sub !== "") {
-    for (const char of sub.split("")) {
-      const match = val.match(new RegExp(char, "g"));
-      found += match?.length || 0;
+  for (const char of range.split("")) {
+    if (chars.has(char)) {
+      found++;
     }
   }
-
   return new Integer().set(found);
 }

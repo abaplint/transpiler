@@ -129,6 +129,11 @@ export class TranspileTypes {
     } else if (type instanceof abaplint.BasicTypes.DataReference) {
       resolved = "DataReference";
       extra = this.toType(type.getType(), undefined, registry, enumValueNames);
+      if (type.getType() instanceof abaplint.BasicTypes.AnyType
+          || type.getType() instanceof abaplint.BasicTypes.DataType) {
+        // the Character(4) stands in for the generic type, the runtime must not take it for one
+        extra += ", {generic: true}";
+      }
     } else if (type instanceof abaplint.BasicTypes.StructureType) {
       resolved = "Structure";
       const list: string[] = [];
@@ -229,6 +234,8 @@ export class TranspileTypes {
       if (type.getQualifiedName() !== undefined) {
         extra = "{qualifiedName: \"" + type.getQualifiedName()?.toUpperCase() + "\"}";
       }
+    } else if (type instanceof abaplint.BasicTypes.DecFloatType) {
+      resolved = "DecFloat";
     } else if (type instanceof abaplint.BasicTypes.DecFloat16Type) {
       // the range of decfloat16 is not modelled
       resolved = "DecFloat16";
@@ -340,6 +347,7 @@ export class TranspileTypes {
         || type instanceof abaplint.BasicTypes.HexType
         || type instanceof abaplint.BasicTypes.FloatType
         || type instanceof abaplint.BasicTypes.FloatingPointType
+        || type instanceof abaplint.BasicTypes.DecFloatType
         || type instanceof abaplint.BasicTypes.DecFloat34Type
         || type instanceof abaplint.BasicTypes.DecFloat16Type
         || type instanceof abaplint.BasicTypes.EnumType) {

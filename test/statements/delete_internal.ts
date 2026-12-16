@@ -1328,4 +1328,133 @@ ENDLOOP.`;
     expect(abap.console.get()).to.equal("0\n4\n2");
   });
 
+  it("DELETE FROM idx1 TO idx2 WHERE, only rows in the range are checked", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA row TYPE i.
+DO 6 TIMES.
+  APPEND sy-index TO tab.
+ENDDO.
+DELETE tab FROM 2 TO 4 WHERE table_line > 2.
+WRITE / sy-subrc.
+LOOP AT tab INTO row.
+  WRITE / row.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n1\n2\n5\n6");
+  });
+
+  it("DELETE FROM idx WHERE, rows before idx are kept", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA row TYPE i.
+DO 6 TIMES.
+  APPEND sy-index TO tab.
+ENDDO.
+DELETE tab FROM 3 WHERE table_line < 5.
+LOOP AT tab INTO row.
+  WRITE / row.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("1\n2\n5\n6");
+  });
+
+  it("DELETE TO idx WHERE, rows after idx are kept", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA row TYPE i.
+DO 6 TIMES.
+  APPEND sy-index TO tab.
+ENDDO.
+DELETE tab TO 3 WHERE table_line > 1.
+LOOP AT tab INTO row.
+  WRITE / row.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("1\n4\n5\n6");
+  });
+
+  it("DELETE FROM TO WHERE, the range is taken from the rows before the deletion", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA row TYPE i.
+DO 6 TIMES.
+  APPEND sy-index TO tab.
+ENDDO.
+DELETE tab FROM 2 TO 4 WHERE table_line <> 0.
+LOOP AT tab INTO row.
+  WRITE / row.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("1\n5\n6");
+  });
+
+  it("DELETE FROM TO WHERE, no row matches", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DO 6 TIMES.
+  APPEND sy-index TO tab.
+ENDDO.
+DELETE tab FROM 2 TO 3 WHERE table_line > 10.
+WRITE / sy-subrc.
+WRITE / lines( tab ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("4\n6");
+  });
+
+  it("DELETE ADJACENT DUPLICATES COMPARING table_line, elementary rows", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+tab = VALUE #( ( 1 ) ( 1 ) ( 2 ) ( 3 ) ( 3 ) ( 3 ) ).
+DELETE ADJACENT DUPLICATES FROM tab COMPARING table_line.
+WRITE / sy-subrc.
+LOOP AT tab INTO DATA(row).
+  WRITE / row.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n1\n2\n3");
+  });
+
+  it("DELETE ADJACENT DUPLICATES COMPARING table_line, nothing deleted", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF string WITH EMPTY KEY.
+tab = VALUE #( ( |a| ) ( |b| ) ( |a| ) ).
+DELETE ADJACENT DUPLICATES FROM tab COMPARING table_line.
+WRITE / sy-subrc.
+WRITE / lines( tab ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("4\n3");
+  });
+
+  it("DELETE ADJACENT DUPLICATES COMPARING table_line, structured rows compare the whole row", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         key TYPE i,
+         val TYPE i,
+       END OF ty_row.
+DATA tab TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+tab = VALUE #( ( key = 1 val = 1 ) ( key = 1 val = 1 ) ( key = 1 val = 2 ) ).
+DELETE ADJACENT DUPLICATES FROM tab COMPARING table_line.
+WRITE / sy-subrc.
+WRITE / lines( tab ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n2");
+  });
+
 });
