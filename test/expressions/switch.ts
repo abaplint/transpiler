@@ -30,6 +30,33 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("foo");
   });
 
+  it("evaluates the operand once across WHEN and OR comparisons", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CLASS-DATA calls TYPE i.
+    CLASS-METHODS next RETURNING VALUE(result) TYPE i.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD next.
+    calls = calls + 1.
+    result = calls.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA(result) = SWITCH string( lcl=>next( )
+    WHEN 0 THEN 'zero'
+    WHEN 3 OR 1 THEN 'match'
+    ELSE 'other' ).
+  WRITE / result.
+  WRITE / lcl=>calls.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("match\n1");
+  });
+
   it("fallthrough", async () => {
     const code = `
 FORM foo.

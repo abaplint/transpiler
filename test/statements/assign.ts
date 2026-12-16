@@ -14,6 +14,39 @@ describe("Running statements - ASSIGN", () => {
     abap = new ABAP({console: new MemoryConsole()});
   });
 
+  for (const type of ["decfloat16", "decfloat34"]) {
+    it("ASSIGN " + type + " to a generic decfloat field symbol", async () => {
+      const code = `
+        DATA lv TYPE ${type}.
+        FIELD-SYMBOLS <df> TYPE decfloat.
+        ASSIGN lv TO <df>.
+        <df> = '1.5'.
+        WRITE / |{ lv }|.`;
+      const js = await run(code);
+      const f = new AsyncFunction("abap", js);
+      await f(abap);
+      expect(abap.console.get()).to.equal("1.5");
+    });
+  }
+
+  it("ASSIGN an integer via TYPE any to a generic decfloat field symbol", async () => {
+    const code = `
+      DATA lv TYPE i.
+      FIELD-SYMBOLS <any> TYPE any.
+      FIELD-SYMBOLS <df> TYPE decfloat.
+      ASSIGN lv TO <any>.
+      ASSIGN <any> TO <df>.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+    } catch(e) {
+      expect(e.toString()).to.contain("ASSIGN_TYPE_CONFLICT");
+      return;
+    }
+    expect.fail("assignment should fail");
+  });
+
   it("basic ASSIGN COMPONENT", async () => {
     const code = `
       TYPES: BEGIN OF ty_stru,

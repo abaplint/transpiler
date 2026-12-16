@@ -1,4 +1,4 @@
-import {ABAPObject, Character, DataReference, Date, DecFloat16, DecFloat34, FieldSymbol, Float, HashedTable, Hex, HexUInt8, Integer, Integer8, Numc, Packed, String, Structure, Table, TableAccessType, Time, XString} from "../types";
+import {ABAPObject, Character, DataReference, Date, DecFloat, DecFloat16, DecFloat34, FieldSymbol, Float, HashedTable, Hex, HexUInt8, Integer, Integer8, Numc, Packed, String, Structure, Table, TableAccessType, Time, XString} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {ABAP} from "..";
@@ -196,6 +196,14 @@ const EXPLICIT_ELEMENTARY: readonly unknown[] = [Integer, Integer8, String, XStr
 function checkTypeConflict(target: FieldSymbol, source: any, casting: boolean | undefined): void {
   const targetType = target.getType();
   if (targetType === undefined || source === null || typeof source !== "object") {
+    return;
+  }
+
+  if (targetType instanceof DecFloat && casting !== true) {
+    // DecFloat16 extends DecFloat34.
+    if (!(source instanceof DecFloat34)) {
+      throw new Error("ASSIGN_TYPE_CONFLICT");
+    }
     return;
   }
 
