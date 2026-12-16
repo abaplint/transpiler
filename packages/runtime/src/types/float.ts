@@ -16,6 +16,17 @@ import {FieldSymbol} from "./field_symbol";
 // way in is not a rule, it is a trap.
 const FLOAT_DIGITS = /^\s*[+-]?(\d+[.,]?\d*|[.,]\d+)([eE][+-]?\d+)? *$/;
 
+/** text that a move converts to f, see set( ): blanks are 0, the sign may trail */
+export function isFloatText(value: string): boolean {
+  if (value.trim().length === 0) {
+    return true;
+  }
+  if (value.endsWith("-")) {
+    value = "-" + value.substring(0, value.length - 1);
+  }
+  return FLOAT_DIGITS.test(value);
+}
+
 /*
 function getNumberParts(x: number) {
   if(isNaN(x)) {
