@@ -101,7 +101,17 @@ const tabl_zdbw = `<?xml version="1.0" encoding="utf-8"?>
  </asx:abap>
 </abapGit>`;
 
-function tablXml(name: string, fields: {name: string, key?: boolean, type: "CHAR" | "DATS" | "NUMC", leng: number}[]) {
+function tablXml(name: string, fields: {name: string, key?: boolean, type: "CHAR" | "DATS" | "NUMC", leng: number}[],
+                 options?: {changeLogging?: boolean}) {
+  const dd09l = options?.changeLogging === true ? `
+   <DD09L>
+    <TABNAME>${name}</TABNAME>
+    <AS4LOCAL>A</AS4LOCAL>
+    <TABKAT>0</TABKAT>
+    <TABART>APPL0</TABART>
+    <PROTOKOLL>X</PROTOKOLL>
+    <BUFALLOW>N</BUFALLOW>
+   </DD09L>` : "";
   const inttype = {CHAR: "C", DATS: "D", NUMC: "N"};
   const dd03p = fields.map(f => `
     <DD03P>
@@ -121,7 +131,7 @@ function tablXml(name: string, fields: {name: string, key?: boolean, type: "CHAR
     <TABCLASS>TRANSP</TABCLASS>
     <CLIDEP>X</CLIDEP>
     <CONTFLAG>A</CONTFLAG>
-   </DD02V>
+   </DD02V>${dd09l}
    <DD03P_TABLE>${dd03p}
    </DD03P_TABLE>
   </asx:values>
@@ -5007,6 +5017,228 @@ START-OF-SELECTION.
     await runAllDatabases(abap, files, () => {
       expect(abap.console.get().trimEnd()).to.equal("0\n0\n2\n0\n0\n0\n4");
     }, {postgres: false, snowflake: false, hana: false});
+  });
+
+});
+
+// DBTABLOG as in open-abap-core, LOGDATA is LRAW 16000
+const tabl_dbtablog = `<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <DD02V>
+    <TABNAME>DBTABLOG</TABNAME>
+    <DDLANGUAGE>E</DDLANGUAGE>
+    <TABCLASS>TRANSP</TABCLASS>
+    <CONTFLAG>L</CONTFLAG>
+   </DD02V>
+   <DD03P_TABLE>${[
+    ["LOGDATE", true, "DATS", 8],
+    ["LOGTIME", true, "TIMS", 6],
+    ["LOGID", true, "CHAR", 18],
+    ["TABNAME", false, "CHAR", 30],
+    ["LOGKEY", false, "CHAR", 250],
+    ["HOSTNAME", false, "CHAR", 20],
+    ["USERNAME", false, "CHAR", 12],
+    ["TCODE", false, "CHAR", 20],
+    ["PROGNAME", false, "CHAR", 40],
+    ["OPTYPE", false, "CHAR", 1],
+    ["VERSNO", false, "CHAR", 2],
+    ["LANGUAGE", false, "LANG", 1],
+    ["DATALN", false, "INT2", 5],
+    ["LOGDATA", false, "LRAW", 16000]].map(([name, key, datatype, leng]) => `
+    <DD03P>
+     <FIELDNAME>${name}</FIELDNAME>${key === true ? "\n     <KEYFLAG>X</KEYFLAG>\n     <NOTNULL>X</NOTNULL>" : ""}
+     <DATATYPE>${datatype}</DATATYPE>
+     <LENG>${String(leng).padStart(6, "0")}</LENG>
+    </DD03P>`).join("")}
+   </DD03P_TABLE>
+  </asx:values>
+ </asx:abap>
+</abapGit>`;
+
+const tabl_zlogged = tablXml("ZLOGGED", [
+  {name: "MANDT", key: true, type: "CHAR", leng: 3},
+  {name: "ID", key: true, type: "CHAR", leng: 4},
+  {name: "NAME", type: "CHAR", leng: 10},
+], {changeLogging: true});
+
+const tabl_znotlogged = tablXml("ZNOTLOGGED", [
+  {name: "MANDT", key: true, type: "CHAR", leng: 3},
+  {name: "ID", key: true, type: "CHAR", leng: 4},
+  {name: "NAME", type: "CHAR", leng: 10},
+]);
+
+const changeLogFiles = (code: string, dbtablog = true) => [
+  {filename: "zfoobar.prog.abap", contents: `
+DATA ls_row TYPE zlogged.
+DATA lt_rows TYPE STANDARD TABLE OF zlogged WITH DEFAULT KEY.
+DATA lt_log TYPE STANDARD TABLE OF dbtablog WITH DEFAULT KEY.
+DATA ls_log TYPE dbtablog.
+DATA lv_count TYPE i.
+FORM write_log.
+  SELECT * FROM dbtablog INTO TABLE lt_log ORDER BY logid.
+  LOOP AT lt_log INTO ls_log.
+    WRITE / |{ ls_log-optype } { ls_log-tabname } { ls_log-logkey }|.
+  ENDLOOP.
+ENDFORM.
+${code}`},
+  {filename: "zlogged.tabl.xml", contents: tabl_zlogged},
+  {filename: "znotlogged.tabl.xml", contents: tabl_znotlogged},
+  ...(dbtablog ? [{filename: "dbtablog.tabl.xml", contents: tabl_dbtablog}] : [])];
+
+describe("Top level tests, Database, change logging to DBTABLOG", () => {
+  let abap: ABAP;
+
+  beforeEach(async () => {
+    abap = new ABAP({console: new MemoryConsole()});
+  });
+
+  it("INSERT, UPDATE, MODIFY and DELETE from a work area", async () => {
+    const code = `
+ls_row-mandt = '123'.
+ls_row-id = '0001'.
+ls_row-name = 'first'.
+INSERT zlogged FROM ls_row.
+ls_row-name = 'second'.
+UPDATE zlogged FROM ls_row.
+ls_row-id = '0002'.
+MODIFY zlogged FROM ls_row.
+ls_row-name = 'third'.
+MODIFY zlogged FROM ls_row.
+CLEAR ls_row-name.
+DELETE zlogged FROM ls_row.
+PERFORM write_log.`;
+    await runAllDatabases(abap, changeLogFiles(code), () => {
+      expect(abap.console.get().trimEnd()).to.equal(
+        "I ZLOGGED 1230001\nU ZLOGGED 1230001\nI ZLOGGED 1230002\nU ZLOGGED 1230002\nD ZLOGGED 1230002");
+    }, {snowflake: false});
+  });
+
+  it("LOGDATA, the row as a unicode character-like structure, and the other fields", async () => {
+    const code = `
+ls_row-mandt = '123'.
+ls_row-id = '0001'.
+ls_row-name = 'AB'.
+INSERT zlogged FROM ls_row.
+SELECT SINGLE * FROM dbtablog INTO ls_log.
+WRITE / ls_log-dataln.
+WRITE / ls_log-logdata(34).
+WRITE / |{ ls_log-username }|.
+WRITE / ls_log-language.`;
+    // MANDT, ID and NAME, 17 characters in UTF-16LE, 34 bytes, NAME padded with spaces
+    const image = Buffer.from("1230001AB        ", "utf16le").toString("hex").toUpperCase();
+    await runAllDatabases(abap, changeLogFiles(code), () => {
+      expect(abap.console.get().trimEnd()).to.equal("34\n" + image + "\nUSERNAME\nE");
+    }, {snowflake: false});
+  });
+
+  it("DELETE from a work area with only the key logs the row of the database", async () => {
+    const code = `
+ls_row-mandt = '123'.
+ls_row-id = '0001'.
+ls_row-name = 'AB'.
+INSERT zlogged FROM ls_row.
+CLEAR ls_row-name.
+DELETE zlogged FROM ls_row.
+SELECT * FROM dbtablog INTO TABLE lt_log WHERE optype = 'D'.
+READ TABLE lt_log INDEX 1 INTO ls_log.
+WRITE / ls_log-logdata+14(2).`;
+    await runAllDatabases(abap, changeLogFiles(code), () => {
+      // the first character of the name, "A" in UTF-16LE
+      expect(abap.console.get().trimEnd()).to.equal("4100");
+    }, {snowflake: false});
+  });
+
+  it("FROM TABLE, UPDATE SET WHERE and DELETE WHERE log each row", async () => {
+    const code = `
+ls_row-mandt = '123'.
+ls_row-id = '0001'.
+APPEND ls_row TO lt_rows.
+ls_row-id = '0002'.
+APPEND ls_row TO lt_rows.
+ls_row-id = '0003'.
+APPEND ls_row TO lt_rows.
+INSERT zlogged FROM TABLE lt_rows.
+UPDATE zlogged SET name = 'changed' WHERE id <> '0002'.
+DELETE FROM zlogged WHERE name = 'changed'.
+PERFORM write_log.
+SELECT SINGLE * FROM dbtablog INTO ls_log WHERE optype = 'U' AND logkey = '1230003'.
+WRITE / ls_log-logdata+14(2).`;
+    await runAllDatabases(abap, changeLogFiles(code), () => {
+      expect(abap.console.get().trimEnd()).to.equal(
+        "I ZLOGGED 1230001\nI ZLOGGED 1230002\nI ZLOGGED 1230003\n" +
+        "U ZLOGGED 1230001\nU ZLOGGED 1230003\n" +
+        "D ZLOGGED 1230001\nD ZLOGGED 1230003\n" +
+        // the row after the update, "c" of "changed"
+        "6300");
+    }, {snowflake: false});
+  });
+
+  it("sy-subrc and sy-dbcnt are those of the change, failed changes are not logged", async () => {
+    const code = `
+ls_row-mandt = '123'.
+ls_row-id = '0001'.
+INSERT zlogged FROM ls_row.
+WRITE / |{ sy-subrc } { sy-dbcnt }|.
+INSERT zlogged FROM ls_row.
+WRITE / |{ sy-subrc } { sy-dbcnt }|.
+ls_row-id = '0009'.
+UPDATE zlogged FROM ls_row.
+WRITE / |{ sy-subrc } { sy-dbcnt }|.
+DELETE zlogged FROM ls_row.
+WRITE / |{ sy-subrc } { sy-dbcnt }|.
+PERFORM write_log.`;
+    await runAllDatabases(abap, changeLogFiles(code), () => {
+      expect(abap.console.get().trimEnd()).to.equal("0 1\n4 0\n4 0\n4 0\nI ZLOGGED 1230001");
+    }, {snowflake: false});
+  });
+
+  it("tables without log data changes are not logged", async () => {
+    const code = `
+DATA ls_other TYPE znotlogged.
+ls_other-mandt = '123'.
+ls_other-id = '0001'.
+INSERT znotlogged FROM ls_other.
+UPDATE znotlogged FROM ls_other.
+DELETE znotlogged FROM ls_other.
+SELECT COUNT(*) FROM dbtablog INTO lv_count.
+WRITE / lv_count.`;
+    await runAllDatabases(abap, changeLogFiles(code), () => {
+      expect(abap.console.get().trimEnd()).to.equal("0");
+    }, {snowflake: false});
+  });
+
+  it("ROLLBACK WORK also discards the log", async () => {
+    const code = `
+ls_row-mandt = '123'.
+ls_row-id = '0001'.
+INSERT zlogged FROM ls_row.
+COMMIT WORK.
+ls_row-id = '0002'.
+INSERT zlogged FROM ls_row.
+ROLLBACK WORK.
+PERFORM write_log.`;
+    await runAllDatabases(abap, changeLogFiles(code), () => {
+      expect(abap.console.get().trimEnd()).to.equal("I ZLOGGED 1230001");
+    }, {snowflake: false});
+  });
+
+  it("without DBTABLOG nothing is logged", async () => {
+    const code = `
+DATA ls_other TYPE zlogged.
+ls_other-mandt = '123'.
+ls_other-id = '0001'.
+INSERT zlogged FROM ls_other.
+WRITE / sy-subrc.
+SELECT COUNT(*) FROM zlogged INTO lv_count.
+WRITE / lv_count.`;
+    const files = changeLogFiles(code, false);
+    // the program must not refer to DBTABLOG
+    files[0].contents = code.replace("DATA ls_other", "DATA lv_count TYPE i.\nDATA ls_other");
+    await runAllDatabases(abap, files, () => {
+      expect(abap.console.get().trimEnd()).to.equal("0\n1");
+    }, {snowflake: false});
   });
 
 });
