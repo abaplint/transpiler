@@ -14,6 +14,17 @@ describe("Running operators - BIT-NOT", () => {
     abap = new ABAP({console: new MemoryConsole()});
   });
 
+  it("keeps an empty xstring empty", async () => {
+    const code = `
+    DATA empty TYPE xstring.
+    DATA result TYPE xstring.
+    result = BIT-NOT empty.
+    ASSERT xstrlen( result ) = 0.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
   it("test 1", async () => {
     const code = `
     DATA val TYPE x LENGTH 8.
