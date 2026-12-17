@@ -291,6 +291,40 @@ WRITE / lv_type.`;
     expect(abap.console.get()).to.equal("e");
   });
 
+  it("DESCRIBE FIELD, decfloat16", async () => {
+    const code = `
+    DATA foo TYPE decfloat16.
+    DATA lv_bar TYPE c LENGTH 1.
+    DESCRIBE FIELD foo TYPE lv_bar.
+    WRITE lv_bar.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("a");
+  });
+
+  it("DESCRIBE FIELD LENGTH IN BYTE MODE, decfloat16 and decfloat34", async () => {
+    const code = `
+TYPES: BEGIN OF ty_dec16,
+         x TYPE x LENGTH 1,
+         d TYPE decfloat16,
+       END OF ty_dec16.
+DATA d16 TYPE decfloat16.
+DATA d34 TYPE decfloat34.
+DATA dec16 TYPE ty_dec16.
+DATA len TYPE i.
+DESCRIBE FIELD d16 LENGTH len IN BYTE MODE.
+WRITE / len.
+DESCRIBE FIELD d34 LENGTH len IN BYTE MODE.
+WRITE / len.
+DESCRIBE FIELD dec16 LENGTH len IN BYTE MODE.
+WRITE / len.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("8\n16\n16");
+  });
+
   it("DESCRIBE TABLE, LINES", async () => {
     const code = `
   DATA tab TYPE STANDARD TABLE OF string WITH DEFAULT KEY.

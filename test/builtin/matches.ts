@@ -80,4 +80,61 @@ ENDIF.`;
     expect(abap.console.get()).to.equal("digit\nnot whole");
   });
 
+  it("matches(), possessive quantifiers", async () => {
+    const code = `
+IF matches( val = 'abbc' pcre = 'ab++c' ).
+  WRITE / 'abbc'.
+ENDIF.
+IF NOT matches( val = 'ac' pcre = 'ab++c' ).
+  WRITE / 'not ac'.
+ENDIF.
+IF NOT matches( val = 'aaa' pcre = 'a++a' ).
+  WRITE / 'gives nothing back'.
+ENDIF.
+IF NOT matches( val = 'a' pcre = 'a?+a' ).
+  WRITE / 'optional'.
+ENDIF.
+IF matches( val = 'aab' pcre = 'a{2}+b' ) AND NOT matches( val = 'aaa' pcre = 'a{1,}+a' ).
+  WRITE / 'intervals'.
+ENDIF.
+IF NOT matches( val = 'ababab' pcre = '(ab)++ab' ).
+  WRITE / 'group'.
+ENDIF.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("abbc\nnot ac\ngives nothing back\noptional\nintervals\ngroup");
+  });
+
+  it("matches(), atomic groups", async () => {
+    const code = `
+IF NOT matches( val = 'aaa' pcre = '(?>a+)a' ).
+  WRITE / 'atomic'.
+ENDIF.
+IF matches( val = 'aab' pcre = '(?>a+)b' ).
+  WRITE / 'aab'.
+ENDIF.
+IF NOT matches( val = 'abc' pcre = '(?>a|ab)c' ).
+  WRITE / 'first alternative'.
+ENDIF.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("atomic\naab\nfirst alternative");
+  });
+
+  it("matches(), back references after a possessive quantifier", async () => {
+    const code = `
+IF matches( val = 'xxyy' pcre = 'x*+(y)\\1' ).
+  WRITE / 'renumbered'.
+ENDIF.
+IF NOT matches( val = 'xxyz' pcre = 'x*+(y)\\1' ).
+  WRITE / 'still compared'.
+ENDIF.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("renumbered\nstill compared");
+  });
+
 });

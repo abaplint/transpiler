@@ -1,4 +1,5 @@
 import {Expressions, Nodes} from "@abaplint/core";
+import {UniqueIdentifier} from "../unique_identifier";
 import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
 import {TypeNameOrInfer} from "./type_name_or_infer";
@@ -59,6 +60,9 @@ export class SwitchBodyTranspiler {
       ret.appendString(new LetTranspiler().transpile(llet, traversal).getCode() + "\n");
     }
 
+    const operand = UniqueIdentifier.get();
+    ret.appendString(`const ${operand} = ${source.getCode()};\n`);
+
     for (const wto of whenThenOr) {
       let thenValue: string;
       if (wto.then?.get() instanceof Expressions.Source) {
@@ -78,7 +82,7 @@ export class SwitchBodyTranspiler {
           throw new Error("SwitchBodyTranspiler, Expected Source2, todo, " + thenOr.get().constructor.name);
         }
 
-        ret.appendString(`if (abap.compare.eq(${source.getCode()}, ${condition})) { ${thenValue} }\n`);
+        ret.appendString(`if (abap.compare.eq(${operand}, ${condition})) { ${thenValue} }\n`);
       }
     }
 
