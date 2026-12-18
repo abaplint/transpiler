@@ -5,6 +5,7 @@ import {ICharacter} from "../types/_character";
 import {toValue} from "./insert_database";
 import {ABAP} from "..";
 import {throwErrorWithParameters} from "../throw_error";
+import {isChangeLogged, readRowsForChangeLog, rereadRowsForChangeLog, writeChangeLog} from "../change_log";
 
 declare const abap: ABAP;
 
@@ -72,11 +73,26 @@ export async function updateDatabase(table: string | ICharacter, options: IUpdat
     throw new Error("updateDatabase, todo");
   }
 
-  const {subrc, dbcnt} = await context.defaultDB().update({
+  const db = context.defaultDB();
+  const logged = isChangeLogged(table);
+  // UPDATE SET: the rows found before the update, their keys find them again after it,
+  // also when the update changes fields of the condition
+  const changing = logged && options.from === undefined
+    ? await readRowsForChangeLog(table, where.join(" AND "), db)
+    : [];
+
+  const {subrc, dbcnt} = await db.update({
     table: buildDbTableName(table),
     where: where.join(" AND "),
     set,
   });
+
+  if (logged && dbcnt > 0) {
+    const changed = options.from !== undefined
+      ? [options.from as Structure]
+      : await rereadRowsForChangeLog(table, changing, db);
+    await writeChangeLog(table, "U", changed, db);
+  }
 
   abap.builtin.sy.get().subrc.set(subrc);
   abap.builtin.sy.get().dbcnt.set(dbcnt);
