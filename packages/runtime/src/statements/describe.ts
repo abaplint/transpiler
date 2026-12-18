@@ -9,6 +9,7 @@ export interface IDescribeOptions {
   field: any,
   type?: ICharacter,
   length?: INumeric,
+  outputLength?: INumeric,
   decimals?: INumeric,
   lines?: INumeric,
   table?: Table,
@@ -73,11 +74,36 @@ function byteLength(field: any): {length: number, align: number} {
   return {length: 8, align: 4};
 }
 
+function outputLength(field: IDescribeOptions["field"]): number {
+  if (field instanceof Integer) {
+    return 11;
+  } else if (field instanceof Integer8) {
+    return 20;
+  } else if (field instanceof Float || field instanceof DecFloat16) {
+    return 24;
+  } else if (field instanceof DecFloat34) {
+    return 46;
+  } else if (field instanceof Packed) {
+    return field.getLength() * 2 + (field.getDecimals() > 0 ? 1 : 0);
+  } else if (field instanceof Hex || field instanceof HexUInt8) {
+    return field.getLength() * 2;
+  } else if (field instanceof Character || field instanceof Numc) {
+    return field.getLength();
+  } else if (field instanceof Date) {
+    return 8;
+  } else if (field instanceof Time) {
+    return 6;
+  } else if (field instanceof String || field instanceof XString) {
+    return 0;
+  }
+  return byteLength(field).length;
+}
+
 export function describe(input: IDescribeOptions) {
 //  console.dir(input);
   if (input.type) {
     if (input.field instanceof FieldSymbol) {
-      describe({field: input.field.getPointer(), type: input.type, length: input.length, mode: input.mode});
+      describe({...input, field: input.field.getPointer()});
       return;
     }
     if (input.field instanceof Table || input.field instanceof HashedTable) {
@@ -138,6 +164,10 @@ export function describe(input: IDescribeOptions) {
     } else {
       throw new Error("DESCRIBE length, unsupported or todo, " + input.field.constructor.name);
     }
+  }
+
+  if (input.outputLength) {
+    input.outputLength.set(outputLength(input.field));
   }
 
   if (input.decimals) {
