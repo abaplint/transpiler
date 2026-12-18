@@ -87,19 +87,6 @@ export function keyCondition(table: string, row: Structure): string {
     .join(" AND ");
 }
 
-/** reads the rows of the table with the keys of the given rows, eg. the rows after an update */
-export async function rereadRowsForChangeLog(table: string, rows: Structure[], db: DatabaseClient): Promise<Structure[]> {
-  const ret: Structure[] = [];
-  for (const row of rows) {
-    const condition = keyCondition(table, row);
-    if (condition === "") {
-      continue;
-    }
-    ret.push(...await readRowsForChangeLog(table, condition, db));
-  }
-  return ret;
-}
-
 ///////////////////////////
 
 function toStructures(table: string, rows: DatabaseRows): Structure[] {

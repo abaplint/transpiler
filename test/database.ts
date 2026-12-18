@@ -5150,6 +5150,22 @@ WRITE / ls_log-logdata+14(2).`;
     }, {snowflake: false});
   });
 
+  it("UPDATE from a work area logs the row before the update", async () => {
+    const code = `
+ls_row-mandt = '123'.
+ls_row-id = '0001'.
+ls_row-name = 'before'.
+INSERT zlogged FROM ls_row.
+ls_row-name = 'after'.
+UPDATE zlogged FROM ls_row.
+SELECT SINGLE * FROM dbtablog INTO ls_log WHERE optype = 'U'.
+WRITE / ls_log-logdata+14(2).`;
+    await runAllDatabases(abap, changeLogFiles(code), () => {
+      // table logging stores the before image for U, "b" of "before" in UTF-16LE
+      expect(abap.console.get().trimEnd()).to.equal("6200");
+    }, {snowflake: false});
+  });
+
   it("FROM TABLE, UPDATE SET WHERE and DELETE WHERE log each row", async () => {
     const code = `
 ls_row-mandt = '123'.
@@ -5170,8 +5186,8 @@ WRITE / ls_log-logdata+14(2).`;
         "I ZLOGGED 1230001\nI ZLOGGED 1230002\nI ZLOGGED 1230003\n" +
         "U ZLOGGED 1230001\nU ZLOGGED 1230003\n" +
         "D ZLOGGED 1230001\nD ZLOGGED 1230003\n" +
-        // the row after the update, "c" of "changed"
-        "6300");
+        // the row before the update, NAME was initial, a space
+        "2000");
     }, {snowflake: false});
   });
 
