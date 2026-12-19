@@ -27,6 +27,18 @@ example `"^CL_"` and `"^KERNEL_"` for open-abap-core:
 
 Omit `kernel` to allow `@KERNEL` everywhere (the default).
 
+Object types the transpiler does not support are skipped and reported as one
+warning per type, with the number of objects skipped. Set
+`options.errorOnUnsupportedObjectType` to `true` to fail instead:
+
+```json
+{
+  "options": {
+    "errorOnUnsupportedObjectType": true
+  }
+}
+```
+
 ## Output layout
 
 The CLI writes generated project files into `output_folder/project/`. All
