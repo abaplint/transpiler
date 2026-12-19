@@ -6,6 +6,7 @@ import {Chunk} from "../chunk";
 import {TypeNameOrInfer} from "./type_name_or_infer";
 import {UnknownTypesEnum} from "../types";
 import {FieldAssignmentTranspiler} from "./field_assignment";
+import {ValueBodyLineTranspiler} from "./value_body_line";
 
 export class NewObjectTranspiler implements IExpressionTranspiler {
 
@@ -86,19 +87,16 @@ export class NewObjectTranspiler implements IExpressionTranspiler {
       return ret;
     }
 
-    // NEW tab( ( 1 ) ( a = 2 ) ), table lines
-    const rowType = traversal.toType(type.getRowType());
-    let row = "";
+    // NEW tab( ( 1 ) ( a = 2 ) ), table lines, field assignments before the lines apply to all following lines
+    const rowType = type.getRowType();
+    let extraFields = "";
     for (const c of node.getChildren().slice(3)) {
-      if (c instanceof Nodes.TokenNode) {
-        if (c.getFirstToken().getStr() === ")" && row !== "") {
-          ret += ` r.getPointer().appendThis(${rowType}${row});`;
-          row = "";
-        }
-      } else if (c.get() instanceof Expressions.Source) {
-        row += `.set(${traversal.traverse(c).getCode()})`;
-      } else if (c.get() instanceof Expressions.FieldAssignment && c instanceof Nodes.ExpressionNode) {
-        row += new FieldAssignmentTranspiler().transpile(c, traversal).getCode();
+      if (!(c instanceof Nodes.ExpressionNode)) {
+        continue;
+      } else if (c.get() instanceof Expressions.FieldAssignment) {
+        extraFields += new FieldAssignmentTranspiler().transpile(c, traversal).getCode();
+      } else if (c.get() instanceof Expressions.ValueBodyLine) {
+        ret += ` r.getPointer()${new ValueBodyLineTranspiler().transpile(rowType, c, traversal, extraFields).getCode()};`;
       }
     }
     return ret;

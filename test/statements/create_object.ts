@@ -1,6 +1,7 @@
 import {expect} from "chai";
 import {ABAP, MemoryConsole} from "../../packages/runtime/src";
 import {AsyncFunction, compileFiles, runFiles} from "../_utils";
+import {UnknownTypesEnum} from "../../packages/transpiler/src/types";
 
 let abap: ABAP;
 
@@ -731,6 +732,85 @@ START-OF-SELECTION.
     const js = await run(code);
     const f = new AsyncFunction("abap", js);
     await f(abap);
+  });
+
+  it("CREATE OBJECT, class with a super class that is not known, unknownTypes runtimeError", async () => {
+    const result = await compileFiles([
+      {filename: "zfoobar.prog.abap", contents: `
+DATA ref TYPE REF TO zcl_void_super.
+zcl_plain=>run( ).
+CREATE OBJECT ref.
+WRITE 'not reached'.`},
+      {filename: "zcl_void_super.clas.abap", contents: `
+CLASS zcl_void_super DEFINITION PUBLIC INHERITING FROM cl_unknown_base CREATE PUBLIC.
+  PUBLIC SECTION.
+    METHODS hello RETURNING VALUE(rv) TYPE string.
+ENDCLASS.
+CLASS zcl_void_super IMPLEMENTATION.
+  METHOD hello.
+    rv = 'hello'.
+  ENDMETHOD.
+ENDCLASS.`},
+      {filename: "zcl_plain.clas.abap", contents: `
+CLASS zcl_plain DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-METHODS run.
+ENDCLASS.
+CLASS zcl_plain IMPLEMENTATION.
+  METHOD run.
+    WRITE 'plain'.
+  ENDMETHOD.
+ENDCLASS.`},
+    ], {unknownTypes: UnknownTypesEnum.runtimeError});
+    // the program first, it uses the classes when it runs
+    const js = "global.abap = abap;\n" + result.objects.slice(1).map(o => o.chunk.getCode()).join("\n")
+      + "\n" + result.objects[0].chunk.getCode();
+    const f = new AsyncFunction("abap", js);
+    let message = "";
+    try {
+      await f(abap);
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(abap.console.get()).to.equal("plain");
+    expect(message).to.equal("Void type: CL_UNKNOWN_BASE");
+  });
+
+  it("CREATE OBJECT, dynamic name, PARAMETER-TABLE", async () => {
+    const code = `
+CLASS lcl_bar DEFINITION.
+  PUBLIC SECTION.
+    METHODS constructor IMPORTING val TYPE i.
+ENDCLASS.
+CLASS lcl_bar IMPLEMENTATION.
+  METHOD constructor.
+    WRITE val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  TYPES: BEGIN OF abap_parmbind,
+           name  TYPE c LENGTH 30,
+           kind  TYPE c LENGTH 1,
+           value TYPE REF TO data,
+         END OF abap_parmbind.
+  TYPES abap_parmbind_tab TYPE HASHED TABLE OF abap_parmbind WITH UNIQUE KEY name.
+
+  DATA tab TYPE abap_parmbind_tab.
+  DATA row LIKE LINE OF tab.
+  DATA obj TYPE REF TO object.
+  row-name = 'VAL'.
+  row-kind = 'E'.
+  GET REFERENCE OF 5 INTO row-value.
+  INSERT row INTO TABLE tab.
+  CREATE OBJECT obj TYPE ('LCL_BAR') PARAMETER-TABLE tab.
+  IF obj IS BOUND.
+    WRITE / 'bound'.
+  ENDIF.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("5\nbound");
   });
 
 });

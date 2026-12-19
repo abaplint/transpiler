@@ -3,10 +3,12 @@ import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {throwError} from "../throw_error";
 import {position} from "./_position";
+import {ABAPRegExp} from "../abap_regex";
 
 export type ContainsInput = {
   val: ICharacter
   regex?: ICharacter
+  pcre?: ICharacter
   sub?: ICharacter
   start?: ICharacter
   end?: ICharacter
@@ -42,6 +44,10 @@ export function contains(input: ContainsInput) {
   let ret = false;
   if (input.regex) {
     const found = val.match(new RegExp(input.regex.get(), insensitive ? "gi" : "g"));
+    ret = found !== null && found.length >= occ;
+  } else if (input.pcre) {
+    // PCRE syntax as find( ) and matches( ) read it, e.g. \p{Lu} needs the u flag
+    const found = val.match(ABAPRegExp.create(input.pcre.get(), insensitive ? "gi" : "g"));
     ret = found !== null && found.length >= occ;
   } else if (input.sub) {
     const sub = fold(input.sub.get());

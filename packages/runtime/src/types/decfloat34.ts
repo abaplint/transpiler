@@ -99,3 +99,6 @@ export class DecFloat34 {
     return decimalToString(this.value, ",");
   }
 }
+
+/** Declaration type for a generic decfloat field symbol, which accepts either precision. */
+export class DecFloat extends DecFloat34 {}

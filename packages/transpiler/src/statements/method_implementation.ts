@@ -66,6 +66,11 @@ export class MethodImplementationTranspiler implements IStatementTranspiler {
             const compatible = MethodImplementationTranspiler.sameTechnicalType(type, varPrefixed);
             after += `if ((${varPrefixed}?.getQualifiedName === undefined || ${varPrefixed}.getQualifiedName() !== "${identifier.getType().getQualifiedName()?.toUpperCase()}")`
               + (compatible ? ` && !(${compatible})` : "") + `) { ${varPrefixed} = undefined; }\n`;
+          } else if (type instanceof abaplint.BasicTypes.GenericObjectReferenceType) {
+            // REF TO object: an actual typed with an interface or a class is passed as a reference typed OBJECT,
+            // so a dynamic name reaches the components of the dynamic type, not only those of the actual's static type
+            const actual = `(${varPrefixed} instanceof abap.types.FieldSymbol ? ${varPrefixed}.getPointer() : ${varPrefixed})`;
+            after += `if (${actual} instanceof abap.types.ABAPObject && (${actual}.getQualifiedName() || "OBJECT").toUpperCase() !== "OBJECT") { ${varPrefixed} = undefined; }\n`;
           }
           after += `if (${varPrefixed} === undefined) { ${varPrefixed} = ${traversal.toType(identifier.getType())}.set(${unique}.${varName}); }\n`;
 
@@ -94,10 +99,9 @@ export class MethodImplementationTranspiler implements IStatementTranspiler {
           } else if (type instanceof abaplint.BasicTypes.XSequenceType) {
             // only a literal can be character-like here, its content is the bytes: '010203' is
             // x LENGTH 3, and an odd number of digits is filled with 0 on the right, '012' is 0120.
-            // The empty string literal `` has no bytes; a Hex cannot have length 0
             after += `if (${varPrefixed}?.constructor.name === "Character" || ${varPrefixed}?.constructor.name === "String") {
   const hex = ${varPrefixed}.get().trimEnd();
-  ${varPrefixed} = hex.length === 0 ? new abap.types.XString() : new abap.types.Hex({length: Math.ceil(hex.length / 2)}).set(hex.padEnd(Math.ceil(hex.length / 2) * 2, "0"));
+  ${varPrefixed} = new abap.types.Hex({length: Math.ceil(hex.length / 2)}).set(hex.padEnd(Math.ceil(hex.length / 2) * 2, "0"));
 }\n`;
           }
 

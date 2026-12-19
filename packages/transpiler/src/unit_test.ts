@@ -2,6 +2,7 @@
 import * as abaplint from "@abaplint/core";
 import {OutputLayout, importPath} from "./output_layout";
 import {filesWithProgramIncludes} from "./program_includes";
+import {Validation} from "./validation";
 
 /** @uniqueItems true */
 export type TestMethodList = {
@@ -50,6 +51,9 @@ async function run() {
 
     for (const obj of reg.getObjects()) {
       if (reg.isDependency(obj)) {
+        continue;
+      } else if (obj instanceof abaplint.Objects.Class && Validation.findUnknownSuperClass(reg, obj) !== undefined) {
+        // only passes validation with unknownTypes = runtimeError, its test classes are not transpiled, see HandleABAP
         continue;
       }
 
@@ -164,6 +168,9 @@ ${RUNNER_EXIT}`;
 
     for (const obj of reg.getObjects()) {
       if (reg.isDependency(obj)) {
+        continue;
+      } else if (obj instanceof abaplint.Objects.Class && Validation.findUnknownSuperClass(reg, obj) !== undefined) {
+        // only passes validation with unknownTypes = runtimeError, its test classes are not transpiled, see HandleABAP
         continue;
       }
 

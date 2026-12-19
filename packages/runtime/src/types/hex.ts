@@ -17,7 +17,7 @@ export class Hex implements ICharacter {
   private readonly description: string | undefined;
 
   public constructor(input?: {length?: number, qualifiedName?: string, description?: string}) {
-    this.length = input?.length ? input?.length : 1;
+    this.length = input?.length ?? 1;
     this.qualifiedName = input?.qualifiedName;
     this.description = input?.description;
     this.clear();
