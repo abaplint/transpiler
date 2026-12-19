@@ -4,6 +4,7 @@ import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
 import {FieldChainTranspiler, SourceTranspiler} from "../expressions";
 import {CallTranspiler} from "./call";
+import {ClassConstructors} from "../class_constructors";
 
 export class CallFunctionTranspiler implements IStatementTranspiler {
 
@@ -50,8 +51,9 @@ export class CallFunctionTranspiler implements IStatementTranspiler {
     } else {
       const illegalFunc = traversal.lookupClassOrInterface("'CX_SY_DYN_CALL_ILLEGAL_FUNC'", node.getFirstToken(), true);
       const call = `abap.FunctionModules[${fmname}]`;
+      // raised as RAISE EXCEPTION TYPE does it, the class constructors of the exception class first, see ClassConstructors
       // eslint-disable-next-line max-len
-      ret.appendString(`if (${call} === undefined) { if (${illegalFunc} === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_FUNC not found"; } else { throw Object.assign(await new ${illegalFunc}().constructor_({function: new abap.types.String().set(${fmname})}), {EXTRA_CX: ${extra}});} }\n`);
+      ret.appendString(`if (${call} === undefined) { if (${illegalFunc} === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_FUNC not found"; } else { ${ClassConstructors.check(illegalFunc).trimEnd()} throw Object.assign(await new ${illegalFunc}().constructor_({function: new abap.types.String().set(${fmname})}), {EXTRA_CX: ${extra}});} }\n`);
       if (updateTask) {
         param = param.replace("{", ",").replace(/}$/, "");
         ret.appendString(`await abap.statements.callFunction({name:${fmname},extra:${extra},updateTask:true${param}});`);

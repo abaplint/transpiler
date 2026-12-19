@@ -3,6 +3,7 @@ import {IExpressionTranspiler} from "./_expression_transpiler";
 import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
 import {UniqueIdentifier} from "../unique_identifier";
+import {StaticClassToCreate} from "../object_creation";
 import {NewObjectTranspiler} from "./new_object";
 
 /** THROW cx( ... ) in COND and SWITCH: raises the exception as RAISE EXCEPTION NEW cx( ... ) does, the result is a statement */
@@ -27,9 +28,9 @@ export class ThrowTranspiler implements IExpressionTranspiler {
       parameters = `{${name}: ${traversal.traverse(single).getCode()}}`;
     }
 
-    const lookup = traversal.lookupClassOrInterface(classNameToken.getStr(), classNameToken);
+    const create = new StaticClassToCreate(classNameToken.getStr(), classNameToken, traversal).create(parameters);
     const id = UniqueIdentifier.get();
-    return new Chunk().append(`const ${id} = await (new ${lookup}()).constructor_(${parameters});
+    return new Chunk().append(`const ${id} = ${create};
 ${id}.EXTRA_CX = ${traversal.buildExtraCX(node)};
 throw ${id};`, node, traversal);
   }

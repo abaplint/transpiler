@@ -6,6 +6,7 @@ import {FieldChainTranspiler} from "../expressions";
 import {UniqueIdentifier} from "../unique_identifier";
 import {UnknownTypesEnum} from "../types";
 import {CallTranspiler} from "./call";
+import {ClassToCreate, DynamicClassToCreate, StaticClassToCreate} from "../object_creation";
 
 export class CreateObjectTranspiler implements IStatementTranspiler {
 
@@ -18,52 +19,8 @@ export class CreateObjectTranspiler implements IStatementTranspiler {
       para = traversal.traverse(parameters).getCode();
     }
 
-    let name = "";
-    let directGlobal = false;
-    let dynamic = node.findDirectExpression(abaplint.Expressions.Dynamic)?.findFirstExpression(abaplint.Expressions.ConstantString);
-    if (dynamic) {
-      name = dynamic.getFirstToken().getStr();
-//      name = name.substring(1, name.length - 1);
-    } else {
-      dynamic = node.findDirectExpression(abaplint.Expressions.Dynamic)?.findFirstExpression(abaplint.Expressions.FieldChain);
-      if (dynamic) {
-        name = new FieldChainTranspiler(true).transpile(dynamic, traversal).getCode();
-        directGlobal = true;
-      }
-    }
-
-    if (name === "") {
-      name = this.findClassName(node, traversal);
-    }
-
-    let ret = "";
-    let clas = traversal.lookupClassOrInterface(name, node.getFirstToken(), directGlobal);
-    const cx = traversal.lookupClassOrInterface("CX_SY_CREATE_OBJECT_ERROR", node.getFirstToken());
-    if (dynamic) {
-      const id = UniqueIdentifier.get();
-      const internalName = UniqueIdentifier.get();
-      ret += `let ${id} = abap.Classes["${traversal.buildPrefix()}"+${name}.trimEnd()];\n`;
-      ret += `if (${id} === undefined) { ${id} = abap.Classes[${name}.trimEnd()]; }\n`;
-      ret += `if (${id} === undefined && abap.Classes['KERNEL_INTERNAL_NAME'] !== undefined) {\n`;
-      ret += `  const ${internalName} = await abap.Classes['KERNEL_INTERNAL_NAME'].rtti_to_internal({iv_rtti: ${name}});\n`;
-      ret += `  ${id} = abap.Classes[${internalName}.get().trimEnd()];\n`;
-      ret += `}\n`;
-      const cxParameters = `{classname: new abap.types.String().set(${name}.trimEnd())}`;
-      ret += `if (${id} === undefined) { throw await new ${cx}().constructor_(${cxParameters}); }\n`;
-      // ...and it has to be compatible with the STATIC type of the target.
-      // A system raises CX_SY_CREATE_OBJECT_ERROR for a class that is not,
-      // before the constructor runs; without this the class was assigned to
-      // the reference whatever it was, and the mismatch surfaced later as a
-      // javascript TypeError on the first member access - which no CATCH
-      // takes, so a caller that guards its dynamic CREATE OBJECT the way the
-      // documentation asks for was not guarded at all
-      const staticName = this.findTargetTypeName(node, traversal);
-      if (staticName !== undefined) {
-        const staticType = traversal.lookupClassOrInterface(staticName, node.getFirstToken());
-        ret += `await abap.statements.checkCreateObjectType(${id}, ${staticType}, "${staticName.toUpperCase()}", ${name}.trimEnd());\n`;
-      }
-      clas = id;
-    }
+    const clas = this.findClassToCreate(node, traversal);
+    let ret = clas.prepare();
     let create: string;
     const parameterTable = this.findParameterTable(node);
     if (parameterTable) {
@@ -71,11 +28,11 @@ export class CreateObjectTranspiler implements IStatementTranspiler {
       // the target is set only after the constructor has finished
       const instance = UniqueIdentifier.get();
       const source = traversal.traverse(parameterTable).getCode();
-      create = `const ${instance} = new ${clas}();\n` +
+      create = `const ${instance} = ${clas.instantiate()};\n` +
         `await abap.parametersCall(async (p) => { await ${instance}.constructor_(p); }, ${source});\n` +
         `${target}.set(${instance});`;
     } else {
-      create = target + ".set(await (new " + clas + "()).constructor_(" + para + "));";
+      create = target + ".set(" + clas.create(para) + ");";
     }
     // EXCEPTIONS: a classic exception raised by the constructor sets sy-subrc, the target is not changed
     const exceptions = node.findDirectExpression(abaplint.Expressions.ParameterListExceptions);
@@ -87,6 +44,21 @@ export class CreateObjectTranspiler implements IStatementTranspiler {
     }
 
     return new Chunk(ret);
+  }
+
+  /** TYPE (name) is a class named at runtime, else the class is known when transpiling */
+  private findClassToCreate(node: abaplint.Nodes.StatementNode, traversal: Traversal): ClassToCreate {
+    const token = node.getFirstToken();
+    const dynamic = node.findDirectExpression(abaplint.Expressions.Dynamic);
+    const constant = dynamic?.findFirstExpression(abaplint.Expressions.ConstantString);
+    const field = dynamic?.findFirstExpression(abaplint.Expressions.FieldChain);
+    if (constant) {
+      return new DynamicClassToCreate(constant.getFirstToken().getStr(), this.findTargetTypeName(node, traversal), token, traversal);
+    } else if (field) {
+      const name = new FieldChainTranspiler(true).transpile(field, traversal).getCode();
+      return new DynamicClassToCreate(name, this.findTargetTypeName(node, traversal), token, traversal);
+    }
+    return new StaticClassToCreate(this.findClassName(node, traversal), token, traversal);
   }
 
   /** The Source after PARAMETER-TABLE, tokens PARAMETER, -, TABLE */

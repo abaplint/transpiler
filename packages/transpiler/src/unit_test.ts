@@ -329,6 +329,8 @@ async function run() {
     const imported = await import(st.filename);
     const localClass = imported[st.localClass];
     try {
+      // the test class is used first here, also its super classes may have class constructors
+      await abap.classConstructor(localClass);
       if (localClass.class_setup) await localClass.class_setup();
     } catch (err) {
       fail(st.objectName + ": " + st.localClass + ", class_setup", err);

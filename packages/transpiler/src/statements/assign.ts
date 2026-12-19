@@ -4,6 +4,8 @@ import {IStatementTranspiler} from "./_statement_transpiler";
 import {FieldChainTranspiler, FieldLengthTranspiler, FieldSymbolTranspiler, SourceTranspiler, TargetTranspiler} from "../expressions";
 import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
+import {UniqueIdentifier} from "../unique_identifier";
+import {ClassConstructors} from "../class_constructors";
 
 export class AssignTranspiler implements IStatementTranspiler {
 
@@ -90,6 +92,7 @@ throw error;
     const fs = new FieldSymbolTranspiler().transpile(fsTarget!, traversal).getCode();
 
     const options: string[] = [];
+    let classConstructor = "";
 
     const concat = node.concatTokens().toUpperCase();
     if (concat.startsWith("ASSIGN COMPONENT ")) {
@@ -165,6 +168,7 @@ throw error;
         }
       }
       options.push(`dynamicName: ` + dynamicName);
+      classConstructor = this.buildClassConstructor(first, dynamicName, traversal);
 
       // dynamicSource is the first part of the dynamic part
       if (first?.get() instanceof abaplint.Expressions.Dynamic && first instanceof abaplint.Nodes.ExpressionNode) {
@@ -197,10 +201,38 @@ throw error;
       options.push("casting: true");
     }
 
-    const ret = new Chunk().append("abap.statements.assign({", node, traversal)
+    const ret = new Chunk().appendString(classConstructor).append("abap.statements.assign({", node, traversal)
       .appendString(options.join(", "))
       .append("});", node.getLastToken(), traversal);
     return ret;
+  }
+
+  /** a static attribute accessed dynamically runs the class constructors of the class declaring it first:
+   *  ASSIGN (name) with name "CLASS=>ATTRIBUTE", or ASSIGN class=>(name), the class known when transpiling.
+   *  Components of structures and objects, struc-(name) and ref->(name), are no static attributes */
+  private buildClassConstructor(first: abaplint.INode | undefined, dynamicName: string, traversal: Traversal): string {
+    if (first?.get() instanceof abaplint.Expressions.Dynamic) {
+      return this.classConstructorCheck(dynamicName);
+    } else if (!(first instanceof abaplint.Nodes.ExpressionNode) || !(first.get() instanceof abaplint.Expressions.Source)) {
+      return "";
+    }
+    const token = first.getFirstToken();
+    const className = first.concatTokens();
+    const scope = traversal.findCurrentScopeByToken(token);
+    const withCctor = ClassConstructors.withClassConstructor(traversal.findClassDefinition(className, scope), traversal, scope);
+    if (withCctor.length === 0) {
+      return "";
+    }
+    // once the class constructors of the chain have run, as on nearly every ASSIGN, only the guard runs
+    const guard = withCctor.map(d => ClassConstructors.jsName(d, traversal) + ".INTERNAL_CCTOR_DONE === false").join(" || ");
+    return `if (${guard}) {\n` + this.classConstructorCheck(dynamicName + ", " + traversal.lookupClassOrInterface(className, token)) + "}\n";
+  }
+
+  /** awaits only if a class constructor is to run, see ClassConstructors.check */
+  private classConstructorCheck(parameters: string): string {
+    const clas = UniqueIdentifier.get();
+    return `const ${clas} = abap.staticAttributeClass(${parameters});\n` +
+      `if (${clas}?.INTERNAL_CCTOR_DONE === false) await abap.classConstructor(${clas});\n`;
   }
 
 }
