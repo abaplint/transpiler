@@ -1,4 +1,5 @@
-import {Character, FieldSymbol, Hex, HexUInt8, Integer, Structure, Time, XString} from "./types";
+import {Character, FieldSymbol, Hex, HexUInt8, Integer, Numc, Structure, Time, XString} from "./types";
+import {throwError} from "./throw_error";
 import {ICharacter} from "./types/_character";
 import {INumeric} from "./types/_numeric";
 
@@ -36,7 +37,7 @@ export class OffsetLength {
       }
     }
 
-    if (options.length) {
+    if (options.length || (this.obj instanceof Numc && options.length === 0)) {
       if (typeof options.length === "number") {
         this.length = options.length;
       } else {
@@ -65,6 +66,21 @@ export class OffsetLength {
   }
 
   public set(value: ICharacter | string | Hex | XString) {
+    if (this.obj instanceof Numc) {
+      const offset = this.offset ?? 0;
+      const length = this.length ?? this.obj.getLength() - offset;
+      if (offset < 0 || length < 0 || offset + length > this.obj.getLength()) {
+        throwError("CX_SY_RANGE_OUT_OF_BOUNDS");
+      }
+      if (length === 0) {
+        return;
+      }
+      const part = new Numc({length}).set(value);
+      const old = this.obj.get();
+      this.obj.set(old.substring(0, offset) + part.get() + old.substring(offset + length), true);
+      return;
+    }
+
     let val: string;
     if (typeof value === "string") {
       val = value;

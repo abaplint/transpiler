@@ -14,6 +14,39 @@ describe("Running statements - ASSIGN", () => {
     abap = new ABAP({console: new MemoryConsole()});
   });
 
+  for (const type of ["decfloat16", "decfloat34"]) {
+    it("ASSIGN " + type + " to a generic decfloat field symbol", async () => {
+      const code = `
+        DATA lv TYPE ${type}.
+        FIELD-SYMBOLS <df> TYPE decfloat.
+        ASSIGN lv TO <df>.
+        <df> = '1.5'.
+        WRITE / |{ lv }|.`;
+      const js = await run(code);
+      const f = new AsyncFunction("abap", js);
+      await f(abap);
+      expect(abap.console.get()).to.equal("1.5");
+    });
+  }
+
+  it("ASSIGN an integer via TYPE any to a generic decfloat field symbol", async () => {
+    const code = `
+      DATA lv TYPE i.
+      FIELD-SYMBOLS <any> TYPE any.
+      FIELD-SYMBOLS <df> TYPE decfloat.
+      ASSIGN lv TO <any>.
+      ASSIGN <any> TO <df>.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+    } catch(e) {
+      expect(e.toString()).to.contain("ASSIGN_TYPE_CONFLICT");
+      return;
+    }
+    expect.fail("assignment should fail");
+  });
+
   it("basic ASSIGN COMPONENT", async () => {
     const code = `
       TYPES: BEGIN OF ty_stru,
@@ -337,6 +370,46 @@ START-OF-SELECTION.
     const f = new AsyncFunction("abap", js);
     await f(abap);
     expect(abap.console.get()).to.equal("0");
+  });
+
+  it("ASSIGN dynamic, checks the resolved type before binding the field symbol", async () => {
+    abap.Classes["ZCL_TEST"] = {attr: new abap.types.String()};
+    for (const [source, target, name] of [
+      ["string", "i", "LV"],
+      ["decfloat16", "decfloat34", "LV"],
+      ["decfloat34", "decfloat16", "LV"],
+      ["string", "i", "ZCL_TEST=>ATTR"],
+    ]) {
+      const code = `
+        DATA lv TYPE ${source}.
+        DATA lv_name TYPE string VALUE '${name}'.
+        FIELD-SYMBOLS <fs> TYPE ${target}.
+        ASSIGN (lv_name) TO <fs>.`;
+      const js = await run(code);
+      const f = new AsyncFunction("abap", js);
+      let thrown = "";
+      try {
+        await f(abap);
+      } catch(e) {
+        thrown = e.toString();
+      }
+      expect(thrown, name + ": " + source + " to " + target).to.contain("ASSIGN_TYPE_CONFLICT");
+    }
+  });
+
+  it("ASSIGN dynamic, writes through a matching type and returns 4 for a missing name", async () => {
+    const code = `
+      DATA lv TYPE i.
+      FIELD-SYMBOLS <fs> TYPE i.
+      ASSIGN ('LV') TO <fs>.
+      ASSERT sy-subrc = 0.
+      <fs> = 2.
+      ASSERT lv = 2.
+      ASSIGN ('MISSING') TO <fs>.
+      ASSERT sy-subrc = 4.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
   });
 
   it("ASSIGN dynamic, ok", async () => {

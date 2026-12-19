@@ -14,6 +14,18 @@ describe("Running Examples - Hex type", () => {
     abap = new ABAP({console: new MemoryConsole()});
   });
 
+  it("distinguishes a zero byte length from an omitted length", () => {
+    expect(new abap.types.Hex().get()).to.equal("00");
+    const empty = new abap.types.Hex({length: 0});
+    expect(empty.getLength()).to.equal(0);
+    empty.set("FF");
+    expect(empty.get()).to.equal("");
+    expect(empty.getOffset({offset: 0, length: 0}).get()).to.equal("");
+    expect(empty.clone().getLength()).to.equal(0);
+    empty.clear();
+    expect(empty.get()).to.equal("");
+  });
+
   it("Hex, from character, takes the leading hexadecimal digits only", async () => {
     const code = `
   DATA lv_hex TYPE x LENGTH 4.
