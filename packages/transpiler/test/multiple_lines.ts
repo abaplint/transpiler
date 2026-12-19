@@ -485,6 +485,7 @@ ENDTRY.`;
 
     const expected = `try {
 } catch (e) {
+  if (e?.constructor?.INTERNAL_CCTOR_DONE === false) await abap.classConstructor(e.constructor);
   if ((abap.Classes['CX_BAR'] && e instanceof abap.Classes['CX_BAR']) || (abap.Classes['CX_FOO'] && e instanceof abap.Classes['CX_FOO'])) {
     bar.set(e);
   } else if ((abap.Classes['CX_MOO'] && e instanceof abap.Classes['CX_MOO'])) {
@@ -727,7 +728,8 @@ if (unique1 === undefined && abap.Classes['KERNEL_INTERNAL_NAME'] !== undefined)
     const unique2 = await abap.Classes['KERNEL_INTERNAL_NAME'].rtti_to_internal({iv_rtti: 'ZCL_BLAH'});
     unique1 = abap.Classes[unique2.get().trimEnd()];
 }
-if (unique1 === undefined) { throw await new abap.Classes['CX_SY_CREATE_OBJECT_ERROR']().constructor_({classname: new abap.types.String().set('ZCL_BLAH'.trimEnd())}); }
+if (unique1 === undefined) { throw await (new abap.Classes['CX_SY_CREATE_OBJECT_ERROR']()).constructor_({classname: new abap.types.String().set('ZCL_BLAH'.trimEnd())}); }
+await abap.classConstructor(unique1);
 blah.set(await (new unique1()).constructor_());`;
     expect(await runSingle(abap)).to.equal(expected);
   });
@@ -773,6 +775,7 @@ try {
     unique1.EXTRA_CX = {"INTERNAL_FILENAME": "zfoobar.prog.abap","INTERNAL_LINE": 5};
     throw unique1;
   } catch (e) {
+    if (e?.constructor?.INTERNAL_CCTOR_DONE === false) await abap.classConstructor(e.constructor);
     if (abap.Classes['CX_ROOT'] && e instanceof abap.Classes['CX_ROOT']) {
       cx.set(e);
       abap.statements.write(abap.CharacterFactory.get(3, 'foo'),{newLine: true});
@@ -780,6 +783,7 @@ try {
     throw e;
   }
 } catch (e) {
+  if (e?.constructor?.INTERNAL_CCTOR_DONE === false) await abap.classConstructor(e.constructor);
   if ((abap.Classes['CX_ROOT'] && e instanceof abap.Classes['CX_ROOT'])) {
     abap.statements.write(abap.CharacterFactory.get(3, 'bar'),{newLine: true});
   } else {
@@ -1026,7 +1030,7 @@ CALL FUNCTION 'FUNCTION_EXISTS'
     function_not_exist = 1
     OTHERS             = 2.`;
     const expected = `try {
-  if (abap.FunctionModules['FUNCTION_EXISTS'] === undefined) { if (abap.Classes['CX_SY_DYN_CALL_ILLEGAL_FUNC'.trimEnd()] === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_FUNC not found"; } else { throw Object.assign(await new abap.Classes['CX_SY_DYN_CALL_ILLEGAL_FUNC'.trimEnd()]().constructor_({function: new abap.types.String().set('FUNCTION_EXISTS')}), {EXTRA_CX: {"INTERNAL_FILENAME": "zfoobar.prog.abap","INTERNAL_LINE": 2}});} }
+  if (abap.FunctionModules['FUNCTION_EXISTS'] === undefined) { if (abap.Classes['CX_SY_DYN_CALL_ILLEGAL_FUNC'.trimEnd()] === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_FUNC not found"; } else { if (abap.Classes['CX_SY_DYN_CALL_ILLEGAL_FUNC'.trimEnd()].INTERNAL_CCTOR_DONE === false) await abap.classConstructor(abap.Classes['CX_SY_DYN_CALL_ILLEGAL_FUNC'.trimEnd()]); throw Object.assign(await new abap.Classes['CX_SY_DYN_CALL_ILLEGAL_FUNC'.trimEnd()]().constructor_({function: new abap.types.String().set('FUNCTION_EXISTS')}), {EXTRA_CX: {"INTERNAL_FILENAME": "zfoobar.prog.abap","INTERNAL_LINE": 2}});} }
   await abap.FunctionModules['FUNCTION_EXISTS']({exporting: {funcname: abap.CharacterFactory.get(8, 'SDFSDFSD')}});
   abap.builtin.sy.get().subrc.set(0);
 } catch (e) {

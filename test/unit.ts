@@ -1864,16 +1864,30 @@ ENDINTERFACE.`;
   });
 
   it("test-41", async () => {
-// class_constructor using constant value from interface
+// class_constructor using constant value from interface, it runs at the first use of the class
 
     const clas = `CLASS zcl_cc DEFINITION PUBLIC.
   PUBLIC SECTION.
     CLASS-METHODS class_constructor.
+    CLASS-METHODS run.
 ENDCLASS.
 
 CLASS zcl_cc IMPLEMENTATION.
   METHOD class_constructor.
     WRITE zif_intf=>foo.
+  ENDMETHOD.
+  METHOD run.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const tests = `
+CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+  PRIVATE SECTION.
+    METHODS test01 FOR TESTING.
+ENDCLASS.
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD test01.
+    zcl_cc=>run( ).
   ENDMETHOD.
 ENDCLASS.`;
 
@@ -1884,10 +1898,12 @@ ENDINTERFACE.`;
 
     const files = [
       {filename: "zcl_cc.clas.abap", contents: clas},
+      {filename: "zcl_cc.clas.testclasses.abap", contents: tests},
       {filename: "zif_intf.intf.abap", contents: intf},
     ];
     const cons = await dumpNrun(files);
-    expect(cons.split("\n")[0]).to.equal("123");
+    // the first line is the test runner's
+    expect(cons.split("\n")[1]).to.equal("123");
   });
 
   it("test-42", async () => {
@@ -4408,4 +4424,460 @@ ENDCLASS.`;
     expect(cons).to.include("AB");
     expect(cons).to.not.include("CX_SY_DYN_CALL_ILLEGAL_METHOD");
   });
+
+  it("test-86", async () => {
+// a class constructor calling a static method of and reading a static attribute of another global class
+// with a class constructor, the other module loads later
+
+    const clas1 = `CLASS zcl_cc_a DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-DATA v TYPE string.
+    CLASS-METHODS class_constructor.
+    CLASS-METHODS get RETURNING VALUE(r) TYPE string.
+ENDCLASS.
+CLASS zcl_cc_a IMPLEMENTATION.
+  METHOD class_constructor.
+    v = zcl_cc_b=>w && zcl_cc_b=>get( ).
+  ENDMETHOD.
+  METHOD get.
+    r = v.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const clas2 = `CLASS zcl_cc_b DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-DATA w TYPE string.
+    CLASS-METHODS class_constructor.
+    CLASS-METHODS get RETURNING VALUE(r) TYPE string.
+ENDCLASS.
+CLASS zcl_cc_b IMPLEMENTATION.
+  METHOD class_constructor.
+    w = w && 'b'.
+  ENDMETHOD.
+  METHOD get.
+    r = w.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const tests = `
+CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+  PRIVATE SECTION.
+    METHODS test01 FOR TESTING.
+ENDCLASS.
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD test01.
+    WRITE / zcl_cc_a=>get( ).
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const files = [
+      {filename: "zcl_cc_a.clas.abap", contents: clas1},
+      {filename: "zcl_cc_a.clas.testclasses.abap", contents: tests},
+      {filename: "zcl_cc_b.clas.abap", contents: clas2},
+    ];
+    const cons = await dumpNrun(files, false);
+    expect(cons.split("\n")[1]).to.equal("bb");
+  });
+
+  it("test-87", async () => {
+// an interface constant defined from a constant of a global class with a class constructor,
+// which reads the interface constant
+
+    const clas = `CLASS zcl_cc_k DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CONSTANTS c TYPE string VALUE 'k'.
+    CLASS-DATA log TYPE string.
+    CLASS-METHODS class_constructor.
+    CLASS-METHODS get RETURNING VALUE(r) TYPE string.
+ENDCLASS.
+CLASS zcl_cc_k IMPLEMENTATION.
+  METHOD class_constructor.
+    log = |{ log }ctor { zif_cc_k=>k }|.
+  ENDMETHOD.
+  METHOD get.
+    r = log.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const intf = `INTERFACE zif_cc_k PUBLIC.
+  CONSTANTS k TYPE string VALUE zcl_cc_k=>c.
+ENDINTERFACE.`;
+
+    const tests = `
+CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+  PRIVATE SECTION.
+    METHODS test01 FOR TESTING.
+ENDCLASS.
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD test01.
+    WRITE / |{ zif_cc_k=>k } { zcl_cc_k=>c } { zcl_cc_k=>get( ) }|.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const files = [
+      {filename: "zcl_cc_k.clas.abap", contents: clas},
+      {filename: "zcl_cc_k.clas.testclasses.abap", contents: tests},
+      {filename: "zif_cc_k.intf.abap", contents: intf},
+    ];
+    const cons = await dumpNrun(files, false);
+    expect(cons.split("\n")[1]).to.equal("k k ctor k");
+  });
+
+  it("test-88", async () => {
+// two global classes whose class constructors read each other: each runs once, the one used second
+// sees the attribute of the first before its class constructor has set it
+
+    const clas1 = `CLASS zcl_cc_p DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-DATA v TYPE string.
+    CLASS-METHODS class_constructor.
+    CLASS-METHODS get RETURNING VALUE(r) TYPE string.
+ENDCLASS.
+CLASS zcl_cc_p IMPLEMENTATION.
+  METHOD class_constructor.
+    v = zcl_cc_q=>v && 'P'.
+  ENDMETHOD.
+  METHOD get.
+    r = v.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const clas2 = `CLASS zcl_cc_q DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-DATA v TYPE string.
+    CLASS-METHODS class_constructor.
+    CLASS-METHODS get RETURNING VALUE(r) TYPE string.
+ENDCLASS.
+CLASS zcl_cc_q IMPLEMENTATION.
+  METHOD class_constructor.
+    v = zcl_cc_p=>v && 'Q'.
+  ENDMETHOD.
+  METHOD get.
+    r = v.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const tests = `
+CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+  PRIVATE SECTION.
+    METHODS test01 FOR TESTING.
+ENDCLASS.
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD test01.
+    DATA p TYPE string.
+    p = zcl_cc_p=>get( ).
+    WRITE / |{ p } { zcl_cc_q=>get( ) }|.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const files = [
+      {filename: "zcl_cc_p.clas.abap", contents: clas1},
+      {filename: "zcl_cc_p.clas.testclasses.abap", contents: tests},
+      {filename: "zcl_cc_q.clas.abap", contents: clas2},
+    ];
+    const cons = await dumpNrun(files, false);
+    expect(cons.split("\n")[1]).to.equal("QP Q");
+  });
+
+  it("test-89", async () => {
+// CREATE OBJECT of global sub classes: the super class constructor first, each class constructor once,
+// also through a sub class without one, created dynamically
+
+    const log = `CLASS zcl_cc_log DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-DATA log TYPE string.
+ENDCLASS.
+CLASS zcl_cc_log IMPLEMENTATION.
+ENDCLASS.`;
+
+    const clas1 = `CLASS zcl_cc_super DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-METHODS class_constructor.
+ENDCLASS.
+CLASS zcl_cc_super IMPLEMENTATION.
+  METHOD class_constructor.
+    zcl_cc_log=>log = zcl_cc_log=>log && 'S'.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const clas2 = `CLASS zcl_cc_sub DEFINITION PUBLIC INHERITING FROM zcl_cc_super.
+  PUBLIC SECTION.
+    CLASS-METHODS class_constructor.
+ENDCLASS.
+CLASS zcl_cc_sub IMPLEMENTATION.
+  METHOD class_constructor.
+    zcl_cc_log=>log = zcl_cc_log=>log && 'B'.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const clas3 = `CLASS zcl_cc_sub_plain DEFINITION PUBLIC INHERITING FROM zcl_cc_super.
+ENDCLASS.
+CLASS zcl_cc_sub_plain IMPLEMENTATION.
+ENDCLASS.`;
+
+    const tests = `
+CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+  PRIVATE SECTION.
+    METHODS test01 FOR TESTING.
+ENDCLASS.
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD test01.
+    DATA o TYPE REF TO zcl_cc_super.
+    DATA name TYPE string VALUE 'ZCL_CC_SUB_PLAIN'.
+    zcl_cc_log=>log = zcl_cc_log=>log && '<'.
+    CREATE OBJECT o TYPE (name).
+    CREATE OBJECT o TYPE zcl_cc_sub.
+    CREATE OBJECT o TYPE zcl_cc_sub.
+    CREATE OBJECT o.
+    zcl_cc_log=>log = zcl_cc_log=>log && '>'.
+    WRITE / zcl_cc_log=>log.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const files = [
+      {filename: "zcl_cc_log.clas.abap", contents: log},
+      {filename: "zcl_cc_sub.clas.abap", contents: clas2},
+      {filename: "zcl_cc_sub.clas.testclasses.abap", contents: tests},
+      {filename: "zcl_cc_sub_plain.clas.abap", contents: clas3},
+      {filename: "zcl_cc_super.clas.abap", contents: clas1},
+    ];
+    const cons = await dumpNrun(files, false);
+    expect(cons.split("\n")[1]).to.equal("<SB>");
+  });
+
+  it("test-90", async () => {
+// dynamic ASSIGN of a static attribute runs the class constructor of the class declaring it,
+// not the one of the sub class named, and none for a constant
+
+    const log = `CLASS zcl_cc_log DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-DATA log TYPE string.
+ENDCLASS.
+CLASS zcl_cc_log IMPLEMENTATION.
+ENDCLASS.`;
+
+    const dyn = `CLASS zcl_cc_dyn DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-DATA gv TYPE i.
+    CLASS-METHODS class_constructor.
+ENDCLASS.
+CLASS zcl_cc_dyn IMPLEMENTATION.
+  METHOD class_constructor.
+    zcl_cc_log=>log = zcl_cc_log=>log && 'D'.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const sub = `CLASS zcl_cc_dyn_sub DEFINITION PUBLIC INHERITING FROM zcl_cc_dyn.
+  PUBLIC SECTION.
+    CLASS-METHODS class_constructor.
+ENDCLASS.
+CLASS zcl_cc_dyn_sub IMPLEMENTATION.
+  METHOD class_constructor.
+    zcl_cc_log=>log = zcl_cc_log=>log && 'U'.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const dyn2 = `CLASS zcl_cc_dyn2 DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-DATA gv TYPE i.
+    CONSTANTS c_one TYPE i VALUE 1.
+    CLASS-METHODS class_constructor.
+ENDCLASS.
+CLASS zcl_cc_dyn2 IMPLEMENTATION.
+  METHOD class_constructor.
+    zcl_cc_log=>log = zcl_cc_log=>log && 'E'.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const tests = `
+CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+  PRIVATE SECTION.
+    METHODS test01 FOR TESTING.
+ENDCLASS.
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD test01.
+    FIELD-SYMBOLS <fs> TYPE any.
+    DATA lv_name TYPE string VALUE 'ZCL_CC_DYN_SUB=>GV'.
+    zcl_cc_log=>log = zcl_cc_log=>log && '<'.
+    ASSIGN ('ZCL_CC_DYN2=>C_ONE') TO <fs>.
+    zcl_cc_log=>log = zcl_cc_log=>log && '1'.
+    ASSIGN (lv_name) TO <fs>.
+    zcl_cc_log=>log = zcl_cc_log=>log && '>'.
+    WRITE / zcl_cc_log=>log.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const files = [
+      {filename: "zcl_cc_dyn.clas.abap", contents: dyn},
+      {filename: "zcl_cc_dyn2.clas.abap", contents: dyn2},
+      {filename: "zcl_cc_dyn_sub.clas.abap", contents: sub},
+      {filename: "zcl_cc_log.clas.abap", contents: log},
+      {filename: "zcl_cc_log.clas.testclasses.abap", contents: tests},
+    ];
+    const cons = await dumpNrun(files, false);
+    expect(cons.split("\n")[1]).to.equal("<1D>");
+  });
+
+  it("test-91", async () => {
+// a test class inheriting from a class with a class constructor, the test class has none and no class_setup:
+// creating the test object runs the class constructor of the super class
+
+    const base = `CLASS zcl_cc_base DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-METHODS class_constructor.
+  PROTECTED SECTION.
+    CLASS-DATA gv TYPE i.
+ENDCLASS.
+CLASS zcl_cc_base IMPLEMENTATION.
+  METHOD class_constructor.
+    gv = 5.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const client = `CLASS zcl_cc_client DEFINITION PUBLIC.
+ENDCLASS.
+CLASS zcl_cc_client IMPLEMENTATION.
+ENDCLASS.`;
+
+    const tests = `
+CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL INHERITING FROM zcl_cc_base.
+  PRIVATE SECTION.
+    METHODS test01 FOR TESTING.
+ENDCLASS.
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD test01.
+    WRITE / gv.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const files = [
+      {filename: "zcl_cc_base.clas.abap", contents: base},
+      {filename: "zcl_cc_client.clas.abap", contents: client},
+      {filename: "zcl_cc_client.clas.testclasses.abap", contents: tests},
+    ];
+    const cons = await dumpNrun(files, false);
+    expect(cons.split("\n")[1]).to.equal("5");
+  });
+
+  const raisesWithParameters = [
+    {title: "dynamic CREATE OBJECT, the class does not exist", cx: "cx_sy_create_object_error", parameter: "classname",
+      data: "DATA li_bar TYPE REF TO object.", statement: "CREATE OBJECT li_bar TYPE ('ZCL_SDFSD')."},
+    {title: "dynamic CREATE OBJECT, the class does not fit the target", cx: "cx_sy_create_object_error", parameter: "classname",
+      data: "DATA lo_client TYPE REF TO zcl_client.", statement: "CREATE OBJECT lo_client TYPE ('ZCL_OTHER')."},
+    {title: "dynamic CALL FUNCTION, the function module does not exist", cx: "cx_sy_dyn_call_illegal_func", parameter: "function",
+      data: "DATA lv_name TYPE string VALUE 'Z_MISSING'.", statement: "CALL FUNCTION lv_name."},
+  ];
+  for (const raise of raisesWithParameters) {
+    it("test-92, " + raise.title, async () => {
+// an exception raised with parameters: the class constructor of the exception class runs before its instance constructor
+
+      const cx = `CLASS ${raise.cx} DEFINITION PUBLIC INHERITING FROM cx_root.
+  PUBLIC SECTION.
+    CLASS-METHODS class_constructor.
+    METHODS constructor IMPORTING ${raise.parameter} TYPE string OPTIONAL.
+ENDCLASS.
+CLASS ${raise.cx} IMPLEMENTATION.
+  METHOD class_constructor.
+    WRITE / 'cx ctor'.
+  ENDMETHOD.
+  METHOD constructor.
+    super->constructor( ).
+    WRITE / 'cx instance'.
+  ENDMETHOD.
+ENDCLASS.`;
+
+      const clas = `CLASS zcl_client DEFINITION PUBLIC.
+ENDCLASS.
+CLASS zcl_client IMPLEMENTATION.
+ENDCLASS.`;
+
+      const other = `CLASS zcl_other DEFINITION PUBLIC.
+ENDCLASS.
+CLASS zcl_other IMPLEMENTATION.
+ENDCLASS.`;
+
+      const tests = `
+CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+  PRIVATE SECTION.
+    METHODS test01 FOR TESTING.
+ENDCLASS.
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD test01.
+    ${raise.data}
+    WRITE / 'before'.
+    TRY.
+        ${raise.statement}
+      CATCH ${raise.cx}.
+        WRITE / 'caught'.
+    ENDTRY.
+  ENDMETHOD.
+ENDCLASS.`;
+
+      const files = [
+        {filename: "cx_root.clas.abap", contents: cxroot},
+        {filename: raise.cx + ".clas.abap", contents: cx},
+        {filename: "zcl_client.clas.abap", contents: clas},
+        {filename: "zcl_other.clas.abap", contents: other},
+        {filename: "zcl_client.clas.testclasses.abap", contents: tests},
+      ];
+      const cons = await dumpNrun(files, false);
+      expect(cons.split("\n").slice(1, 5)).to.deep.equal(["before", "cx ctor", "cx instance", "caught"]);
+    });
+  }
+
+  it("test-93", async () => {
+// the runtime raises an exception without parameters, substring with a negative offset:
+// the class constructor of the exception class runs before the first CLEANUP or CATCH block
+
+    const cx = `CLASS cx_sy_range_out_of_bounds DEFINITION PUBLIC INHERITING FROM cx_root.
+  PUBLIC SECTION.
+    CLASS-METHODS class_constructor.
+ENDCLASS.
+CLASS cx_sy_range_out_of_bounds IMPLEMENTATION.
+  METHOD class_constructor.
+    WRITE / 'cx ctor'.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const clas = `CLASS zcl_client DEFINITION PUBLIC.
+  PUBLIC SECTION.
+    CLASS-METHODS cut RAISING cx_sy_range_out_of_bounds.
+ENDCLASS.
+CLASS zcl_client IMPLEMENTATION.
+  METHOD cut.
+    DATA lv TYPE string.
+    TRY.
+        lv = substring( val = 'abc' off = -1 ).
+      CLEANUP.
+        WRITE / 'cleanup'.
+    ENDTRY.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const tests = `
+CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+  PRIVATE SECTION.
+    METHODS test01 FOR TESTING.
+ENDCLASS.
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD test01.
+    WRITE / 'before'.
+    TRY.
+        zcl_client=>cut( ).
+      CATCH cx_sy_range_out_of_bounds.
+        WRITE / 'caught'.
+    ENDTRY.
+  ENDMETHOD.
+ENDCLASS.`;
+
+    const files = [
+      {filename: "cx_root.clas.abap", contents: cxroot},
+      {filename: "cx_sy_range_out_of_bounds.clas.abap", contents: cx},
+      {filename: "zcl_client.clas.abap", contents: clas},
+      {filename: "zcl_client.clas.testclasses.abap", contents: tests},
+    ];
+    const cons = await dumpNrun(files, false);
+    expect(cons.split("\n").slice(1, 5)).to.deep.equal(["before", "cx ctor", "cleanup", "caught"]);
+  });
+
 });
