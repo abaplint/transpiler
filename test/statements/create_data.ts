@@ -515,6 +515,22 @@ WRITE <fs>.`;
     expect(abap.console.get()).to.equal("1,5");
   });
 
+  it("CREATE DATA, dynamic decfloat34", async () => {
+    const code = `
+DATA name TYPE c LENGTH 15 VALUE 'decfloat34'.
+DATA dref TYPE REF TO data.
+FIELD-SYMBOLS <value> TYPE any.
+CREATE DATA dref TYPE (name).
+ASSIGN dref->* TO <value>.
+ASSERT <value> IS INITIAL.
+<value> = '1.234567890123456789012345678901234'.
+WRITE |{ <value> }|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("1.234567890123456789012345678901234");
+  });
+
   it("CREATE DATA, like standard table of", async () => {
     const code = `
 TYPES: BEGIN OF ty,
