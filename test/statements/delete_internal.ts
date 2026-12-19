@@ -1412,4 +1412,49 @@ WRITE / lines( tab ).`;
     expect(abap.console.get()).to.equal("4\n6");
   });
 
+  it("DELETE ADJACENT DUPLICATES COMPARING table_line, elementary rows", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+tab = VALUE #( ( 1 ) ( 1 ) ( 2 ) ( 3 ) ( 3 ) ( 3 ) ).
+DELETE ADJACENT DUPLICATES FROM tab COMPARING table_line.
+WRITE / sy-subrc.
+LOOP AT tab INTO DATA(row).
+  WRITE / row.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n1\n2\n3");
+  });
+
+  it("DELETE ADJACENT DUPLICATES COMPARING table_line, nothing deleted", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF string WITH EMPTY KEY.
+tab = VALUE #( ( |a| ) ( |b| ) ( |a| ) ).
+DELETE ADJACENT DUPLICATES FROM tab COMPARING table_line.
+WRITE / sy-subrc.
+WRITE / lines( tab ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("4\n3");
+  });
+
+  it("DELETE ADJACENT DUPLICATES COMPARING table_line, structured rows compare the whole row", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         key TYPE i,
+         val TYPE i,
+       END OF ty_row.
+DATA tab TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+tab = VALUE #( ( key = 1 val = 1 ) ( key = 1 val = 1 ) ( key = 1 val = 2 ) ).
+DELETE ADJACENT DUPLICATES FROM tab COMPARING table_line.
+WRITE / sy-subrc.
+WRITE / lines( tab ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("0\n2");
+  });
+
 });

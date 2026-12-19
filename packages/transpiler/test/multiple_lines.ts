@@ -354,7 +354,7 @@ DATA moo TYPE foo.`;
   static INTERNAL_TYPE = 'CLAS';
   static INTERNAL_NAME = 'PROG-ZFOOBAR-ZCL_WORDS';
   static IMPLEMENTED_INTERFACES = [];
-  static ATTRIBUTES = {"BAR": {"type": () => {return new abap.types.Integer({qualifiedName: "I"});}, "visibility": "U", "is_constant": " ", "is_class": " "}};
+  static ATTRIBUTES = {"BAR": {"type": () => {return new abap.types.Integer({qualifiedName: "I"});}, "visibility": "U", "is_constant": " ", "is_class": " ", "is_read_only": " "}};
   static METHODS = {"RUN": {"visibility": "U", "parameters": {}}};
   constructor() {
     this.me = new abap.types.ABAPObject();
@@ -399,7 +399,7 @@ abap.Classes['PROG-ZFOOBAR-ZCL_WORDS'] = zcl_words;`;
   static INTERNAL_TYPE = 'CLAS';
   static INTERNAL_NAME = 'PROG-ZFOOBAR-ZCL_WORDS';
   static IMPLEMENTED_INTERFACES = [];
-  static ATTRIBUTES = {"BAR": {"type": () => {return new abap.types.Integer({qualifiedName: "I"});}, "visibility": "U", "is_constant": " ", "is_class": " "}};
+  static ATTRIBUTES = {"BAR": {"type": () => {return new abap.types.Integer({qualifiedName: "I"});}, "visibility": "U", "is_constant": " ", "is_class": " ", "is_read_only": " "}};
   static METHODS = {"CONSTRUCTOR": {"visibility": "U", "parameters": {}}};
   constructor() {
     this.me = new abap.types.ABAPObject();
@@ -447,7 +447,7 @@ ENDCLASS.`;
   static INTERNAL_TYPE = 'CLAS';
   static INTERNAL_NAME = 'PROG-ZFOOBAR-ZCL_RET';
   static IMPLEMENTED_INTERFACES = [];
-  static ATTRIBUTES = {"BAR": {"type": () => {return new abap.types.Integer({qualifiedName: "I"});}, "visibility": "U", "is_constant": " ", "is_class": " "}};
+  static ATTRIBUTES = {"BAR": {"type": () => {return new abap.types.Integer({qualifiedName: "I"});}, "visibility": "U", "is_constant": " ", "is_class": " ", "is_read_only": " "}};
   static METHODS = {"RUN": {"visibility": "U", "is_class": "X", "parameters": {"RV_RET": {"type": () => {return new abap.types.String({qualifiedName: "STRING"});}, "is_optional": " ", "parm_kind": "R", "type_name": "StringType"}}}};
   constructor() {
     this.me = new abap.types.ABAPObject();
@@ -545,7 +545,7 @@ ENDCLASS.`;
   static INTERNAL_TYPE = 'CLAS';
   static INTERNAL_NAME = 'PROG-ZFOOBAR-ZCL_RET';
   static IMPLEMENTED_INTERFACES = [];
-  static ATTRIBUTES = {"C_MAXDCODES": {"type": () => {return new abap.types.Integer({qualifiedName: "I"});}, "visibility": "I", "is_constant": "X", "is_class": "X"}};
+  static ATTRIBUTES = {"C_MAXDCODES": {"type": () => {return new abap.types.Integer({qualifiedName: "I"});}, "visibility": "I", "is_constant": "X", "is_class": "X", "is_read_only": " "}};
   static METHODS = {};
   constructor() {
     this.me = new abap.types.ABAPObject();
@@ -582,7 +582,7 @@ ENDCLASS.`;
   static INTERNAL_TYPE = 'CLAS';
   static INTERNAL_NAME = 'PROG-ZFOOBAR-LCL_BAR';
   static IMPLEMENTED_INTERFACES = [];
-  static ATTRIBUTES = {"FOO": {"type": () => {return new abap.types.Integer({qualifiedName: "I"});}, "visibility": "U", "is_constant": " ", "is_class": "X"}};
+  static ATTRIBUTES = {"FOO": {"type": () => {return new abap.types.Integer({qualifiedName: "I"});}, "visibility": "U", "is_constant": " ", "is_class": "X", "is_read_only": " "}};
   static METHODS = {};
   constructor() {
     this.me = new abap.types.ABAPObject();
@@ -628,7 +628,7 @@ lcl_bar.foo = new abap.types.Integer({qualifiedName: "I"});`;
   static INTERNAL_TYPE = 'CLAS';
   static INTERNAL_NAME = 'PROG-ZFOOBAR-LCL_BAR';
   static IMPLEMENTED_INTERFACES = [];
-  static ATTRIBUTES = {"FOO": {"type": () => {return new abap.types.String({qualifiedName: "STRING"});}, "visibility": "U", "is_constant": "X", "is_class": "X"}};
+  static ATTRIBUTES = {"FOO": {"type": () => {return new abap.types.String({qualifiedName: "STRING"});}, "visibility": "U", "is_constant": "X", "is_class": "X", "is_read_only": " "}};
   static METHODS = {};
   constructor() {
     this.me = new abap.types.ABAPObject();
@@ -685,7 +685,7 @@ ENDINTERFACE.`;
   static INTERNAL_TYPE = 'CLAS';
   static INTERNAL_NAME = 'PROG-ZFOOBAR-LCL_BAR';
   static IMPLEMENTED_INTERFACES = [];
-  static ATTRIBUTES = {"FIRST": {"type": () => {return new abap.types.Character(1);}, "visibility": "U", "is_constant": "X", "is_class": "X"}};
+  static ATTRIBUTES = {"FIRST": {"type": () => {return new abap.types.Character(1);}, "visibility": "U", "is_constant": "X", "is_class": "X", "is_read_only": " "}};
   static METHODS = {};
   constructor() {
     this.me = new abap.types.ABAPObject();
@@ -707,7 +707,7 @@ lcl_bar.first.set('b');
 class bar {
   static INTERNAL_TYPE = 'INTF';
   static INTERNAL_NAME = 'PROG-ZFOOBAR-BAR';
-  static ATTRIBUTES = {"NEXT": {"type": () => {return new abap.types.Character(1);}, "visibility": "U", "is_constant": "X", "is_class": "X"}};
+  static ATTRIBUTES = {"NEXT": {"type": () => {return new abap.types.Character(1);}, "visibility": "U", "is_constant": "X", "is_class": "X", "is_read_only": " "}};
   static METHODS = {};
 }
 abap.Classes['PROG-ZFOOBAR-BAR'] = bar;
@@ -855,7 +855,7 @@ ENDCLASS.`;
   static INTERNAL_TYPE = 'CLAS';
   static INTERNAL_NAME = 'PROG-ZFOOBAR-LCL_CONSTANT_TEST';
   static IMPLEMENTED_INTERFACES = [];
-  static ATTRIBUTES = {"AREA_NAME": {"type": () => {return new abap.types.String({qualifiedName: "STRING"});}, "visibility": "U", "is_constant": "X", "is_class": "X"}};
+  static ATTRIBUTES = {"AREA_NAME": {"type": () => {return new abap.types.String({qualifiedName: "STRING"});}, "visibility": "U", "is_constant": "X", "is_class": "X", "is_read_only": " "}};
   static METHODS = {};
   constructor() {
     this.me = new abap.types.ABAPObject();
@@ -895,7 +895,7 @@ ENDCLASS.`;
     const expected = `class lif {
   static INTERNAL_TYPE = 'INTF';
   static INTERNAL_NAME = 'PROG-ZFOOBAR-LIF';
-  static ATTRIBUTES = {"DEFAULT_VALUE": {"type": () => {return new abap.types.String({qualifiedName: "STRING"});}, "visibility": "U", "is_constant": "X", "is_class": "X"}};
+  static ATTRIBUTES = {"DEFAULT_VALUE": {"type": () => {return new abap.types.String({qualifiedName: "STRING"});}, "visibility": "U", "is_constant": "X", "is_class": "X", "is_read_only": " "}};
   static METHODS = {};
 }
 abap.Classes['PROG-ZFOOBAR-LIF'] = lif;

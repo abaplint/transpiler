@@ -234,6 +234,8 @@ export class TranspileTypes {
       if (type.getQualifiedName() !== undefined) {
         extra = "{qualifiedName: \"" + type.getQualifiedName()?.toUpperCase() + "\"}";
       }
+    } else if (type instanceof abaplint.BasicTypes.DecFloatType) {
+      resolved = "DecFloat";
     } else if (type instanceof abaplint.BasicTypes.DecFloat16Type) {
       // the range of decfloat16 is not modelled
       resolved = "DecFloat16";
@@ -345,6 +347,7 @@ export class TranspileTypes {
         || type instanceof abaplint.BasicTypes.HexType
         || type instanceof abaplint.BasicTypes.FloatType
         || type instanceof abaplint.BasicTypes.FloatingPointType
+        || type instanceof abaplint.BasicTypes.DecFloatType
         || type instanceof abaplint.BasicTypes.DecFloat34Type
         || type instanceof abaplint.BasicTypes.DecFloat16Type
         || type instanceof abaplint.BasicTypes.EnumType) {

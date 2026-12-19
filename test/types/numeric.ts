@@ -33,6 +33,41 @@ ASSERT num IS NOT INITIAL.`;
     await f(abap);
   });
 
+  it("converts to the length of a numeric section before writing it", async () => {
+    const code = `
+DATA num TYPE n LENGTH 5.
+num = '00123'.
+num(2) = 7.
+ASSERT num = '07123'.
+num = '00123'.
+num+1(2) = '9'.
+ASSERT num = '00923'.
+num = '00123'.
+num+1(3) = '9'.
+ASSERT num = '00093'.
+num = '12345'.
+num+2(2) = '678'.
+ASSERT num = '12785'.
+num+3 = '9'.
+ASSERT num = '12709'.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("preserves blanks outside a numeric section", async () => {
+    const code = `
+DATA num TYPE n LENGTH 5 VALUE '00123'.
+DATA text TYPE string.
+SHIFT num BY 2 PLACES.
+num+1(2) = '9'.
+CONCATENATE num '|' INTO text RESPECTING BLANKS.
+ASSERT text = '109  |'.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
   it("numeric, offset", async () => {
     const code = `
 DATA: lv_str TYPE string,

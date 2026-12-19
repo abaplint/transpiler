@@ -433,8 +433,10 @@ export class Traversal {
     return undefined;
   }
 
+    /** withInterfaces: also the methods of the interfaces the class implements, named INTF~METH,
+     *  as in the methods of cl_abap_classdescr */
     public buildMethods(def: abaplint.IClassDefinition | abaplint.IInterfaceDefinition | undefined,
-                        scope?: abaplint.ISpaghettiScopeNode): string[] {
+                        scope?: abaplint.ISpaghettiScopeNode, withInterfaces = false): string[] {
     const methods: string[] = [];
     if (def === undefined) {
       return methods;
@@ -448,7 +450,9 @@ export class Traversal {
       throw new Error(`${this.getFilename()}: the definition of ${def.getName()} could not be read: ${reason}`);
     }
 
+    const names = new Set<string>();
     for (const m of methodDefinitions.getAll()) {
+      names.add(m.getName().toUpperCase());
       methods.push(this.buildMethod(m.getName(), m, m.getVisibility()));
     }
 
@@ -466,7 +470,44 @@ export class Traversal {
       methods.push(this.buildMethod(a.getName(), aliased, a.getVisibility(), a.getComponent()));
     }
 
+    if (withInterfaces) {
+      const visited = new Set<string>();
+      for (const impl of def.getImplementing()) {
+        this.buildInterfaceMethods(impl.name, scope, methods, names, visited);
+      }
+    }
+
     return methods;
+  }
+
+  /** the methods of the interface and of the interfaces it includes, each named by the interface
+   *  that declares it, names holds the method names already listed, visited the interfaces */
+  private buildInterfaceMethods(intfName: string, scope: abaplint.ISpaghettiScopeNode | undefined,
+                                methods: string[], names: Set<string>, visited: Set<string>) {
+    const prefix = intfName.toUpperCase() + "~";
+    if (visited.has(prefix)) {
+      // included more than once
+      return;
+    }
+    visited.add(prefix);
+
+    const idef = this.findInterfaceDefinition(intfName, scope);
+    if (idef === undefined) {
+      // unknown or void interface
+      return;
+    }
+
+    for (const m of idef.getMethodDefinitions()?.getAll() || []) {
+      const name = prefix + m.getName().toUpperCase();
+      if (names.has(name) === false) {
+        names.add(name);
+        methods.push(this.buildMethod(name, m, m.getVisibility()));
+      }
+    }
+
+    for (const inner of idef.getImplementing()) {
+      this.buildInterfaceMethods(inner.name, scope, methods, names, visited);
+    }
   }
 
   private buildMethod(name: string, m: abaplint.IMethodDefinition, visibility: abaplint.Visibility, aliasFor?: string): string {
@@ -538,8 +579,9 @@ export class Traversal {
       const type = this.toType(a.getType());
       const runtime = this.mapVisibility(a.getVisibility());
       const isClass = a.getMeta().includes(abaplint.IdentifierMeta.Static) ? "X" : " ";
+      const isReadOnly = a.getMeta().includes(abaplint.IdentifierMeta.AttributeReadOnly) ? "X" : " ";
       attr.add(`"${prefix + a.getName().toUpperCase()}": {"type": () => {return ${type};}, "visibility": "${
-        runtime}", "is_constant": " ", "is_class": "${isClass}"}`);
+        runtime}", "is_constant": " ", "is_class": "${isClass}", "is_read_only": "${isReadOnly}"}`);
     }
 
     for (const a of def.getAttributes()?.getConstants() || []) {
@@ -556,7 +598,7 @@ export class Traversal {
           runtime = "U";
       }
       attr.add(`"${prefix + a.getName().toUpperCase()}": {"type": () => {return ${type};}, "visibility": "${
-        runtime}", "is_constant": "X", "is_class": "X"}`);
+        runtime}", "is_constant": "X", "is_class": "X", "is_read_only": " "}`);
     }
 
     for (const impl of def.getImplementing()) {

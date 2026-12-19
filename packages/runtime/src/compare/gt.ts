@@ -8,10 +8,13 @@ import {referenceIdentity} from "../types/_reference_identity";
 import {eq} from "./eq";
 import {compareInt8} from "./_int8";
 import {compareNumc} from "./_numc";
+import {checkTextNumber} from "./_text_number";
 
 export function gt(
   left: number | string | ICharacter | INumeric | ABAPObject | Structure | Table | HashedTable | Integer8,
   right: number | string | ICharacter | INumeric | ABAPObject | Structure | Table | HashedTable | Integer8): boolean {
+
+  checkTextNumber(left, right);
 
   if (left instanceof DecFloat34 || right instanceof DecFloat34) {
     // exact, getRaw() would compare the nearest doubles
