@@ -338,18 +338,13 @@ export function assign(input: IAssignInput) {
         return;
       }
 
-      if (clas[split[1].toLowerCase()] !== undefined) {
-        input.target.assign(clas[split[1].toLowerCase()]);
-        abap.builtin.sy.get().subrc.set(0);
-        return;
-      } else if(clas[split[0].toLowerCase() + "$" + split[1].toLowerCase()] !== undefined) {
-        input.target.assign(clas[split[0].toLowerCase() + "$" + split[1].toLowerCase()]);
-        abap.builtin.sy.get().subrc.set(0);
-        return;
-      }
+      const attribute = split[1].toLowerCase();
+      const qualified = split[0].toLowerCase() + "$" + attribute;
+      input.dynamicSource = clas[attribute] ?? clas[qualified];
     }
 
     if (input.dynamicSource) {
+      checkTypeConflict(input.target, input.dynamicSource, input.casting);
       input.target.assign(input.dynamicSource);
       abap.builtin.sy.get().subrc.set(0);
     } else {
