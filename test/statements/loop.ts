@@ -1999,4 +1999,214 @@ WRITE / sy-subrc.`;
     expect(abap.console.get()).to.equal("200\n0");
   });
 
+
+  async function runError(code: string): Promise<string> {
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+    } catch (e) {
+      return String(e);
+    }
+    return "no error";
+  }
+
+  const reassignHead = `
+TYPES: BEGIN OF ty,
+         a TYPE i,
+       END OF ty.
+DATA lt_from TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_keep TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA ls TYPE ty.
+FIELD-SYMBOLS <line> TYPE ty.
+FIELD-SYMBOLS <other> TYPE ty.
+ls-a = 1. APPEND ls TO lt_from.
+ls-a = 2. APPEND ls TO lt_from.`;
+
+  it("LOOP ASSIGNING, INSERT ... ASSIGNING the loop field symbol is ITAB_ILLEGAL_REG", async () => {
+    const code = reassignHead + `
+LOOP AT lt_from ASSIGNING <line>.
+  WRITE / <line>-a.
+  INSERT <line> INTO TABLE lt_keep ASSIGNING <line>.
+  WRITE / 'reached'.
+ENDLOOP.`;
+    expect(await runError(code)).to.include("ITAB_ILLEGAL_REG");
+    expect(abap.console.get()).to.equal("1");
+  });
+
+  it("LOOP ASSIGNING, APPEND ... ASSIGNING the loop field symbol is ITAB_ILLEGAL_REG", async () => {
+    const code = reassignHead + `
+LOOP AT lt_from ASSIGNING <line>.
+  APPEND <line> TO lt_keep ASSIGNING <line>.
+ENDLOOP.`;
+    expect(await runError(code)).to.include("ITAB_ILLEGAL_REG");
+  });
+
+  it("LOOP ASSIGNING, READ TABLE ... ASSIGNING the loop field symbol is ITAB_ILLEGAL_REG", async () => {
+    const code = reassignHead + `
+APPEND ls TO lt_keep.
+LOOP AT lt_from ASSIGNING <line>.
+  READ TABLE lt_keep INDEX 1 ASSIGNING <line>.
+ENDLOOP.`;
+    expect(await runError(code)).to.include("ITAB_ILLEGAL_REG");
+  });
+
+  it("LOOP ASSIGNING, ASSIGN ... TO the loop field symbol is ITAB_ILLEGAL_REG", async () => {
+    const code = reassignHead + `
+LOOP AT lt_from ASSIGNING <line>.
+  ASSIGN ls TO <line>.
+ENDLOOP.`;
+    expect(await runError(code)).to.include("ITAB_ILLEGAL_REG");
+  });
+
+  it("LOOP ASSIGNING, UNASSIGN the loop field symbol is ITAB_ILLEGAL_REG", async () => {
+    const code = reassignHead + `
+LOOP AT lt_from ASSIGNING <line>.
+  UNASSIGN <line>.
+ENDLOOP.`;
+    expect(await runError(code)).to.include("ITAB_ILLEGAL_REG");
+  });
+
+  it("LOOP ASSIGNING, ITAB_ILLEGAL_REG in a nested loop over another field symbol", async () => {
+    const code = reassignHead + `
+LOOP AT lt_from ASSIGNING <line>.
+  LOOP AT lt_from ASSIGNING <other>.
+    UNASSIGN <line>.
+  ENDLOOP.
+ENDLOOP.`;
+    expect(await runError(code)).to.include("ITAB_ILLEGAL_REG");
+  });
+
+  it("LOOP ASSIGNING, ITAB_ILLEGAL_REG is not caught by CATCH cx_root", async () => {
+    const code = `
+CLASS cx_root DEFINITION ABSTRACT PUBLIC.
+ENDCLASS.
+CLASS cx_root IMPLEMENTATION.
+ENDCLASS.
+START-OF-SELECTION.` + reassignHead + `
+TRY.
+    LOOP AT lt_from ASSIGNING <line>.
+      UNASSIGN <line>.
+    ENDLOOP.
+  CATCH cx_root.
+    WRITE / 'caught'.
+ENDTRY.`;
+    expect(await runError(code)).to.include("ITAB_ILLEGAL_REG");
+    expect(abap.console.get()).to.equal("");
+  });
+
+  it("LOOP REFERENCE INTO, CLEAR the reference is MOVE_TO_LOOP_REF", async () => {
+    const code = reassignHead + `
+DATA dref TYPE REF TO ty.
+LOOP AT lt_from REFERENCE INTO dref.
+  CLEAR dref.
+ENDLOOP.`;
+    expect(await runError(code)).to.include("MOVE_TO_LOOP_REF");
+  });
+
+  it("LOOP REFERENCE INTO, moving another reference into it is MOVE_TO_LOOP_REF", async () => {
+    const code = reassignHead + `
+DATA dref TYPE REF TO ty.
+DATA dref2 TYPE REF TO ty.
+GET REFERENCE OF ls INTO dref2.
+LOOP AT lt_from REFERENCE INTO dref.
+  dref = dref2.
+ENDLOOP.`;
+    expect(await runError(code)).to.include("MOVE_TO_LOOP_REF");
+  });
+
+  it("LOOP REFERENCE INTO, GET REFERENCE INTO it is MOVE_TO_LOOP_REF", async () => {
+    const code = reassignHead + `
+LOOP AT lt_from REFERENCE INTO DATA(dref).
+  GET REFERENCE OF ls INTO dref.
+ENDLOOP.`;
+    expect(await runError(code)).to.include("MOVE_TO_LOOP_REF");
+  });
+
+  it("LOOP ASSIGNING, the legitimate reassignments run", async () => {
+    const code = reassignHead + `
+DATA dref TYPE REF TO ty.
+" another field symbol, and the loop field symbol as the source
+LOOP AT lt_from ASSIGNING <line>.
+  ASSIGN <line> TO <other>.
+  INSERT <line> INTO TABLE lt_keep ASSIGNING <other>.
+  <other>-a = <other>-a + 10.
+  LOOP AT lt_keep ASSIGNING <other>.
+  ENDLOOP.
+  " INTO: the work area is free
+  LOOP AT lt_keep INTO ls.
+    CLEAR ls.
+    READ TABLE lt_from INDEX 1 INTO ls.
+  ENDLOOP.
+ENDLOOP.
+" after ENDLOOP
+ASSIGN ls TO <line>.
+UNASSIGN <line>.
+" after EXIT, and the same field symbol in the next loop
+LOOP AT lt_from ASSIGNING <line>.
+  EXIT.
+ENDLOOP.
+UNASSIGN <line>.
+LOOP AT lt_keep ASSIGNING <line>.
+  WRITE / <line>-a.
+ENDLOOP.
+READ TABLE lt_from INDEX 2 ASSIGNING <line>.
+WRITE / <line>-a.
+LOOP AT lt_from REFERENCE INTO dref.
+ENDLOOP.
+CLEAR dref.
+WRITE / 'done'.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("11\n12\n2\ndone");
+  });
+
+  it("LOOP ASSIGNING, the field symbol is released when an exception leaves the loop", async () => {
+    const code = `
+CLASS cx_root DEFINITION ABSTRACT PUBLIC.
+ENDCLASS.
+CLASS cx_root IMPLEMENTATION.
+ENDCLASS.
+CLASS lcx DEFINITION INHERITING FROM cx_root.
+ENDCLASS.
+CLASS lcx IMPLEMENTATION.
+ENDCLASS.
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CLASS-METHODS first IMPORTING it TYPE STANDARD TABLE RETURNING VALUE(rv) TYPE i.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD first.
+    FIELD-SYMBOLS <row> TYPE any.
+    LOOP AT it ASSIGNING <row>.
+      rv = <row>.
+      RETURN.
+    ENDLOOP.
+  ENDMETHOD.
+ENDCLASS.
+START-OF-SELECTION.
+  DATA lt TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
+  DATA lv TYPE i.
+  FIELD-SYMBOLS <i> TYPE i.
+  APPEND 7 TO lt.
+  TRY.
+      LOOP AT lt ASSIGNING <i>.
+        RAISE EXCEPTION TYPE lcx.
+      ENDLOOP.
+    CATCH lcx.
+      WRITE / 'caught'.
+  ENDTRY.
+  ASSIGN lv TO <i>.
+  UNASSIGN <i>.
+  LOOP AT lt ASSIGNING <i>.
+    lv = lcl=>first( lt ).
+  ENDLOOP.
+  WRITE / lv.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("caught\n7");
+  });
+
 });
