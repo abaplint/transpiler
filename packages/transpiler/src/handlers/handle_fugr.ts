@@ -1,4 +1,5 @@
 import * as abaplint from "@abaplint/core";
+import {moduleBasename} from "../output_layout";
 import {IOutputFile, ITranspilerOptions} from "../types";
 import {Traversal} from "../traversal";
 import {Rearranger} from "../rearranger";
@@ -21,7 +22,7 @@ export class HandleFUGR {
   public runObject(obj: abaplint.ABAPObject, reg: abaplint.IRegistry): IOutputFile[] {
     const spaghetti = new abaplint.SyntaxLogic(reg, obj).run().spaghetti;
     const chunk = new Chunk().appendString("{\n");
-    const typeFactory = new TypeFactoryRegistry(obj.getName().toLowerCase().replace(/\//g, "#") + ".fugr.mjs");
+    const typeFactory = new TypeFactoryRegistry(moduleBasename(obj) + ".fugr.mjs");
 
     if (HandleFUGR.shouldSkip(obj, reg)) {
       return [];
@@ -55,7 +56,7 @@ export class HandleFUGR {
         name: obj.getName(),
         type: obj.getType(),
       },
-      filename: obj.getName().toLowerCase().replace(/\//g, "#") + ".fugr.mjs",
+      filename: moduleBasename(obj) + ".fugr.mjs",
       chunk: assembled,
       requires: [],
       exports: [],

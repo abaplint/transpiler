@@ -64,7 +64,19 @@ export class CreateObjectTranspiler implements IStatementTranspiler {
       }
       clas = id;
     }
-    const create = target + ".set(await (new " + clas + "()).constructor_(" + para + "));";
+    let create: string;
+    const parameterTable = this.findParameterTable(node);
+    if (parameterTable) {
+      // PARAMETER-TABLE: the constructor runs through parametersCall like a dynamic CALL METHOD,
+      // the target is set only after the constructor has finished
+      const instance = UniqueIdentifier.get();
+      const source = traversal.traverse(parameterTable).getCode();
+      create = `const ${instance} = new ${clas}();\n` +
+        `await abap.parametersCall(async (p) => { await ${instance}.constructor_(p); }, ${source});\n` +
+        `${target}.set(${instance});`;
+    } else {
+      create = target + ".set(await (new " + clas + "()).constructor_(" + para + "));";
+    }
     // EXCEPTIONS: a classic exception raised by the constructor sets sy-subrc, the target is not changed
     const exceptions = node.findDirectExpression(abaplint.Expressions.ParameterListExceptions);
     if (exceptions) {
@@ -75,6 +87,21 @@ export class CreateObjectTranspiler implements IStatementTranspiler {
     }
 
     return new Chunk(ret);
+  }
+
+  /** The Source after PARAMETER-TABLE, tokens PARAMETER, -, TABLE */
+  private findParameterTable(node: abaplint.Nodes.StatementNode): abaplint.Nodes.ExpressionNode | undefined {
+    const children = node.getChildren();
+    for (let i = 3; i < children.length; i++) {
+      const child = children[i];
+      if (child instanceof abaplint.Nodes.ExpressionNode
+          && child.get() instanceof abaplint.Expressions.Source
+          && children[i - 1].concatTokens().toUpperCase() === "TABLE"
+          && children[i - 3].concatTokens().toUpperCase() === "PARAMETER") {
+        return child;
+      }
+    }
+    return undefined;
   }
 
   /** The name of the target reference's STATIC type, or undefined when there

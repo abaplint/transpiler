@@ -1,4 +1,4 @@
-import {ABAPObject, Character, DataReference, Date, DecFloat16, DecFloat34, FieldSymbol, Float, HashedTable, Hex, HexUInt8, Integer, Integer8, Numc, Packed, String, Structure, Table, TableAccessType, Time, XString} from "../types";
+import {ABAPObject, Character, DataReference, Date, DecFloat, DecFloat16, DecFloat34, FieldSymbol, Float, HashedTable, Hex, HexUInt8, Integer, Integer8, Numc, Packed, String, Structure, Table, TableAccessType, Time, XString} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {ABAP} from "..";
@@ -199,6 +199,14 @@ function checkTypeConflict(target: FieldSymbol, source: any, casting: boolean | 
     return;
   }
 
+  if (targetType instanceof DecFloat && casting !== true) {
+    // DecFloat16 extends DecFloat34.
+    if (!(source instanceof DecFloat34)) {
+      throw new Error("ASSIGN_TYPE_CONFLICT");
+    }
+    return;
+  }
+
   const targetKind = tableKind(targetType);
   if (targetKind !== undefined) {
     const sourceKind = tableKind(source);
@@ -330,18 +338,13 @@ export function assign(input: IAssignInput) {
         return;
       }
 
-      if (clas[split[1].toLowerCase()] !== undefined) {
-        input.target.assign(clas[split[1].toLowerCase()]);
-        abap.builtin.sy.get().subrc.set(0);
-        return;
-      } else if(clas[split[0].toLowerCase() + "$" + split[1].toLowerCase()] !== undefined) {
-        input.target.assign(clas[split[0].toLowerCase() + "$" + split[1].toLowerCase()]);
-        abap.builtin.sy.get().subrc.set(0);
-        return;
-      }
+      const attribute = split[1].toLowerCase();
+      const qualified = split[0].toLowerCase() + "$" + attribute;
+      input.dynamicSource = clas[attribute] ?? clas[qualified];
     }
 
     if (input.dynamicSource) {
+      checkTypeConflict(input.target, input.dynamicSource, input.casting);
       input.target.assign(input.dynamicSource);
       abap.builtin.sy.get().subrc.set(0);
     } else {

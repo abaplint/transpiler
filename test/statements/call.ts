@@ -344,6 +344,87 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("2");
   });
 
+  it("dynamic method call, returning parameter, data reference", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    METHODS run.
+    METHODS get RETURNING VALUE(ref) TYPE REF TO i.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    TYPES: BEGIN OF abap_parmbind,
+             name  TYPE c LENGTH 30,
+             kind  TYPE c LENGTH 1,
+             value TYPE REF TO data,
+           END OF abap_parmbind.
+    TYPES abap_parmbind_tab TYPE HASHED TABLE OF abap_parmbind WITH UNIQUE KEY name.
+    DATA lt_params TYPE abap_parmbind_tab.
+    DATA result TYPE REF TO i.
+
+    INSERT VALUE #( name = 'REF' value = REF #( result ) kind = 'R' ) INTO TABLE lt_params.
+    CALL METHOD me->('GET') PARAMETER-TABLE lt_params.
+    WRITE / result->*.
+  ENDMETHOD.
+
+  METHOD get.
+    CREATE DATA ref.
+    ref->* = 7.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA o TYPE REF TO lcl.
+  CREATE OBJECT o.
+  o->run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("7");
+  });
+
+  it("dynamic method call, returning parameter, object reference", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    DATA value TYPE i.
+    METHODS run.
+    METHODS get RETURNING VALUE(obj) TYPE REF TO lcl.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    TYPES: BEGIN OF abap_parmbind,
+             name  TYPE c LENGTH 30,
+             kind  TYPE c LENGTH 1,
+             value TYPE REF TO data,
+           END OF abap_parmbind.
+    TYPES abap_parmbind_tab TYPE HASHED TABLE OF abap_parmbind WITH UNIQUE KEY name.
+    DATA lt_params TYPE abap_parmbind_tab.
+    DATA result TYPE REF TO lcl.
+
+    INSERT VALUE #( name = 'OBJ' value = REF #( result ) kind = 'R' ) INTO TABLE lt_params.
+    CALL METHOD me->('GET') PARAMETER-TABLE lt_params.
+    WRITE / result->value.
+  ENDMETHOD.
+
+  METHOD get.
+    CREATE OBJECT obj.
+    obj->value = 8.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA o TYPE REF TO lcl.
+  CREATE OBJECT o.
+  o->run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("8");
+  });
+
   it("static call, interfaced aliased method", async () => {
     const code = `
 INTERFACE lif1.

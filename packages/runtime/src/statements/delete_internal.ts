@@ -82,7 +82,7 @@ export async function deleteInternal(target: Table | HashedTable | FieldSymbol, 
       } else if (options?.comparing) {
         let match = false;
         for (const compareField of options.comparing) {
-          match = eq(prev.get()[compareField], i.get()[compareField]);
+          match = eq(comparedValue(prev, compareField), comparedValue(i, compareField));
           if (!match) {
             break;
           }
@@ -173,4 +173,9 @@ export async function deleteInternal(target: Table | HashedTable | FieldSymbol, 
   if (options?.where || options?.from) {
     abap.builtin.sy.get().subrc.set(deleted > 0 ? 0 : 4);
   }
+}
+
+/** The value a COMPARING field refers to; table_line is the whole row, also for elementary row types */
+function comparedValue(row: any, field: string): any {
+  return field.toLowerCase() === "table_line" ? row : row.get()[field];
 }
