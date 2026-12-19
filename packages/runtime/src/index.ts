@@ -26,7 +26,7 @@ import {setMethodResult} from "./set_method_result";
 import {parametersCall} from "./parameters_call";
 import {alphaIn} from "./alpha";
 import {DatasetHost} from "./dataset/dataset";
-import {throwRefIsInitial} from "./throw_error";
+import {throwReadOnlyActual, throwRefIsInitial} from "./throw_error";
 
 export {RFC, types, DB, MemoryConsole};
 export type {DatasetHost, DatasetHandle, DatasetMode} from "./dataset/dataset";
@@ -88,6 +88,7 @@ export class ABAP {
   public eventing = new ABAPEventing();
   public alphaIn = alphaIn;
   public throwRefIsInitial = throwRefIsInitial;
+  public throwReadOnlyActual = throwReadOnlyActual;
 
   public IntegerFactory = IntegerFactory;
   public CharacterFactory = CharacterFactory;

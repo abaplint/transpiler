@@ -18,6 +18,8 @@ export class DataReference  {
   private readonly type: PointerType;
   // REF TO data / REF TO any: the transpiler supplies a Character(4) as the type, this tells the two apart
   private readonly generic: boolean;
+  // points to a data object derived from an IMPORTING parameter passed by reference
+  private readOnly = false;
 
   public constructor(type: PointerType, extra?: {generic?: boolean}) {
     this.pointer = undefined;
@@ -28,6 +30,7 @@ export class DataReference  {
   public clone(): DataReference {
     const n = new DataReference(this.type, {generic: this.generic});
     n.pointer = this.pointer;
+    n.readOnly = this.readOnly;
     return n;
   }
 
@@ -52,20 +55,33 @@ export class DataReference  {
     }
   }
 
-  public assign(pointer: PointerType) {
+  public assign(pointer: PointerType, readOnly?: boolean) {
     this.pointer = pointer;
+    this.readOnly = readOnly === true;
     return this;
+  }
+
+  /** the reference points to a write-protected data object, see assign */
+  public pointsToReadOnly(): boolean {
+    return this.readOnly;
   }
 
   public unassign(): void {
     this.pointer = undefined;
+    this.readOnly = false;
   }
 
   public getPointer() {
     return this.pointer;
   }
 
+  /** ref->*, a write-protected data object is handed out as a write-protected field symbol */
   public dereference() {
+    if (this.readOnly === true && this.pointer !== undefined) {
+      const fs = new FieldSymbol(this.pointer as any);
+      fs.assign(this.pointer as any, true);
+      return fs;
+    }
     return this.pointer;
   }
 
@@ -98,6 +114,7 @@ export class DataReference  {
     if (value instanceof DataReference) {
       this.checkMove(value);
       this.pointer = value.getPointer();
+      this.readOnly = value.pointsToReadOnly();
       return this;
     } else if (value instanceof FieldSymbol) {
       if (value.getPointer() === undefined) {
@@ -105,6 +122,7 @@ export class DataReference  {
       } else if (value.getPointer() instanceof DataReference) {
         this.checkMove(value.getPointer());
         this.pointer = value.getPointer().getPointer();
+        this.readOnly = value.getPointer().pointsToReadOnly();
         return this;
       } else {
         throw new Error("OBJECTS_MOVE_NOT_SUPPORTED");
