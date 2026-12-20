@@ -128,6 +128,30 @@ lv_n5 = lv_n3.
 ASSERT lv_n5 = '00042'.`);
   });
 
+  it("rounds numeric magnitudes before keeping the rightmost digits", async () => {
+    await run(`
+DATA lv_p TYPE p LENGTH 12 DECIMALS 2.
+DATA lv_f TYPE f.
+DATA lv_d TYPE decfloat34.
+DATA lv_n TYPE n LENGTH 3.
+DATA lv_long TYPE n LENGTH 20.
+lv_p = '-12.49'.
+lv_n = lv_p.
+ASSERT lv_n = '012'.
+lv_p = '12345678901234567890.50'.
+lv_long = lv_p.
+ASSERT lv_long = '12345678901234567891'.
+lv_d = '-999.5'.
+lv_n = lv_d.
+ASSERT lv_n = '000'.
+lv_f = '-7.5'.
+lv_n = lv_f.
+ASSERT lv_n = '008'.
+lv_n = '007'.
+lv_n = lv_n / 2.
+ASSERT lv_n = '004'.`);
+  });
+
   it("to i, int8, p, f, decfloat34, c and string", async () => {
     await run(`
 DATA lv_n TYPE n LENGTH 5 VALUE '00123'.

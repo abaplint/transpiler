@@ -5,6 +5,8 @@ import {INumeric} from "./_numeric";
 import {throwError} from "../throw_error";
 import {Float} from "./float";
 import {DecFloat34} from "./decfloat34";
+import {Packed} from "./packed";
+import {roundToBigInt} from "./_decimal";
 
 const initialValues: {[length: number]: string} = {};
 const nonDigits = /\D/g;
@@ -53,7 +55,7 @@ export class Numc implements ICharacter {
       this.value = text.length > this.length ? text.substring(text.length - this.length) : text.padStart(this.length, "0");
       return this;
     } else if (typeof value === "number") {
-      this.value = Math.trunc(value) + "";
+      this.value = Math.round(Math.abs(value)).toString();
     } else if (typeof value === "string") {
       // every digit is kept, everything else is dropped, as text: no precision limit
       const digits = value.replace(nonDigits, "");
@@ -62,12 +64,13 @@ export class Numc implements ICharacter {
         return this;
       }
       this.value = digits;
-    } else if (value instanceof DecFloat34) {
-      // get() is text with a decimal comma, only the integer part counts
-      this.set(String(value.get()).split(",")[0]);
-      return this;
+    } else if (value instanceof Packed || value instanceof DecFloat34) {
+      // Round before taking the rightmost digits, without passing through a double.
+      const rounded = value instanceof Packed ? value.toFixed(0) : roundToBigInt(value.getDecimal()).toString();
+      this.value = rounded.replace("-", "");
     } else if (value instanceof Float) {
-      this.value = Math.trunc(value.getRaw()) + "";
+      this.set(value.getRaw());
+      return this;
     } else {
       const inner = value.get();
       if (typeof inner !== "bigint") {
