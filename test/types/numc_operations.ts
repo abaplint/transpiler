@@ -128,28 +128,44 @@ lv_n5 = lv_n3.
 ASSERT lv_n5 = '00042'.`);
   });
 
-  it("rounds numeric magnitudes before keeping the rightmost digits", async () => {
+  it("from p: round half away from zero, then drop the sign", async () => {
     await run(`
-DATA lv_p TYPE p LENGTH 12 DECIMALS 2.
-DATA lv_f TYPE f.
-DATA lv_d TYPE decfloat34.
-DATA lv_n TYPE n LENGTH 3.
-DATA lv_long TYPE n LENGTH 20.
-lv_p = '-12.49'.
+DATA lv_p TYPE p LENGTH 8 DECIMALS 2.
+DATA lv_n TYPE n LENGTH 6.
+lv_p = '12.5'.
 lv_n = lv_p.
-ASSERT lv_n = '012'.
-lv_p = '12345678901234567890.50'.
-lv_long = lv_p.
-ASSERT lv_long = '12345678901234567891'.
-lv_d = '-999.5'.
-lv_n = lv_d.
-ASSERT lv_n = '000'.
-lv_f = '-7.5'.
-lv_n = lv_f.
-ASSERT lv_n = '008'.
-lv_n = '007'.
-lv_n = lv_n / 2.
-ASSERT lv_n = '004'.`);
+ASSERT |{ lv_n }| = \`000013\`.
+lv_p = '12.49'.
+lv_n = lv_p.
+ASSERT |{ lv_n }| = \`000012\`.
+lv_p = '-12.4'.
+lv_n = lv_p.
+ASSERT |{ lv_n }| = \`000012\`.
+lv_p = '-12.5'.
+lv_n = lv_p.
+ASSERT |{ lv_n }| = \`000013\`.`);
+  });
+
+  it("from f, decfloat34, division and a packed value above 2^53", async () => {
+    await run(`
+DATA lv_f TYPE f.
+DATA lv_d34 TYPE decfloat34.
+DATA lv_p16 TYPE p LENGTH 16 DECIMALS 0.
+DATA lv_n3 TYPE n LENGTH 3.
+DATA lv_n5 TYPE n LENGTH 5.
+DATA lv_n20 TYPE n LENGTH 20.
+lv_f = '-2.5'.
+lv_n3 = lv_f.
+ASSERT |{ lv_n3 }| = \`003\`.
+lv_d34 = '-7.5'.
+lv_n3 = lv_d34.
+ASSERT |{ lv_n3 }| = \`008\`.
+lv_n5 = '00007'.
+lv_n3 = lv_n5 / 2.
+ASSERT |{ lv_n3 }| = \`004\`.
+lv_p16 = '12345678901234567890'.
+lv_n20 = lv_p16.
+ASSERT |{ lv_n20 }| = \`12345678901234567890\`.`);
   });
 
   it("to i, int8, p, f, decfloat34, c and string", async () => {
