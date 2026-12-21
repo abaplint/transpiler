@@ -350,6 +350,7 @@ ASSERT lv_r = '2.6875'.`);
 
   it("division by zero is CX_SY_ZERODIVIDE and keeps the target, 0 / 0 is 0, text that is no number", async () => {
     await run(`
+DATA lv_text TYPE string.
 DATA lv_a TYPE f.
 DATA lv_b TYPE f.
 DATA lv_r TYPE f.
@@ -368,7 +369,8 @@ lv_r = lv_a / lv_b.
 ASSERT lv_r = 0.
 CLEAR lv_caught.
 TRY.
-    lv_a = 'abc'.
+    lv_text = 'abc'.
+    lv_a = lv_text.
   CATCH cx_sy_conversion_no_number.
     lv_caught = abap_true.
 ENDTRY.

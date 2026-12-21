@@ -273,22 +273,23 @@ DATA lt TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
 DATA lt_s TYPE SORTED TABLE OF ty WITH UNIQUE KEY k.
 DATA lt_h TYPE HASHED TABLE OF ty WITH UNIQUE KEY k.
 DATA ls TYPE ty.
+DATA lv_text TYPE string VALUE 'x10'.
 ls-k = '00010'.
 APPEND ls TO lt.
 INSERT ls INTO TABLE lt_s.
 INSERT ls INTO TABLE lt_h.
 CLEAR ls.
-READ TABLE lt INTO ls WITH KEY k = 'x10'.
+READ TABLE lt INTO ls WITH KEY k = lv_text.
 ASSERT sy-subrc = 0.
 ASSERT ls-k = '00010'.
-READ TABLE lt_s INTO ls WITH KEY k = 'x10'.
+READ TABLE lt_s INTO ls WITH KEY k = lv_text.
 ASSERT sy-subrc = 0.
-READ TABLE lt_s INTO ls WITH TABLE KEY k = 'x10'.
+READ TABLE lt_s INTO ls WITH TABLE KEY k = lv_text.
 ASSERT sy-subrc = 0.
-READ TABLE lt_h INTO ls WITH TABLE KEY k = 'x10'.
+READ TABLE lt_h INTO ls WITH TABLE KEY k = lv_text.
 ASSERT sy-subrc = 0.
 CLEAR ls.
-ls = VALUE #( lt[ k = 'x10' ] OPTIONAL ).
+ls = VALUE #( lt[ k = lv_text ] OPTIONAL ).
 ASSERT ls-k = '00010'.`);
   });
 
