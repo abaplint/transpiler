@@ -64,10 +64,15 @@ export class Numc implements ICharacter {
         return this;
       }
       this.value = digits;
-    } else if (value instanceof Packed || value instanceof DecFloat34) {
-      // Round before taking the rightmost digits, without passing through a double.
-      const rounded = value instanceof Packed ? value.toFixed(0) : roundToBigInt(value.getDecimal()).toString();
-      this.value = rounded.replace("-", "");
+    } else if (value instanceof Packed) {
+      this.value = value.toFixed(0).replace("-", "");
+    } else if (value instanceof DecFloat34) {
+      // Unlike p and f, decfloat raises before changing the target if the rounded value does not fit.
+      const digits = roundToBigInt(value.getDecimal()).toString().replace("-", "");
+      if (digits.length > this.length) {
+        throwError("CX_SY_CONVERSION_OVERFLOW");
+      }
+      this.value = digits;
     } else if (value instanceof Float) {
       this.set(value.getRaw());
       return this;

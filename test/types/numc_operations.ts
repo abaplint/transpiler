@@ -146,6 +146,39 @@ lv_n = lv_p.
 ASSERT |{ lv_n }| = \`000013\`.`);
   });
 
+  for (const type of ["decfloat16", "decfloat34"]) {
+    it(`from ${type}: overflow after rounding leaves the target unchanged`, async () => {
+      await run(`
+DATA lv_d TYPE ${type}.
+DATA lv_n TYPE n LENGTH 3.
+DATA lv_caught TYPE abap_bool.
+lv_d = '-999.49'.
+lv_n = lv_d.
+ASSERT |{ lv_n }| = \`999\`.
+lv_d = '-999.5'.
+TRY.
+    lv_n = lv_d.
+  CATCH cx_sy_conversion_overflow.
+    lv_caught = abap_true.
+ENDTRY.
+ASSERT lv_caught = abap_true.
+ASSERT |{ lv_n }| = \`999\`.`);
+    });
+  }
+
+  it("from p and f: keep the rightmost digits when rounding adds a digit", async () => {
+    await run(`
+DATA lv_f TYPE f.
+DATA lv_p TYPE p LENGTH 8 DECIMALS 2.
+DATA lv_n TYPE n LENGTH 3.
+lv_p = '-999.5'.
+lv_n = lv_p.
+ASSERT |{ lv_n }| = \`000\`.
+lv_f = '-999.5'.
+lv_n = lv_f.
+ASSERT |{ lv_n }| = \`000\`.`);
+  });
+
   it("from f, decfloat34, division and a packed value above 2^53", async () => {
     await run(`
 DATA lv_f TYPE f.
