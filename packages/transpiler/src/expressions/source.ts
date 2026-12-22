@@ -296,7 +296,8 @@ export class SourceTranspiler implements IExpressionTranspiler {
         }
         const typ = traversal.toType(inferType);
         ret.append(`abap.statements.getReference(${typ}, `, c, traversal);
-        post.append(")", c, traversal);
+        // a reference to an IMPORTING parameter passed by reference is write-protected
+        post.append(traversal.isReadOnlyParameter(node.findDirectExpression(Expressions.Source)) ? ", true)" : ")", c, traversal);
       } else if (c instanceof Nodes.TokenNode && c.getFirstToken().getStr().toUpperCase() === "BIT") { // todo, this will not work in the general case
         ret.append("abap.operators.bitnot(", c, traversal);
         post.append(")", c, traversal);
