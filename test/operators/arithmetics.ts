@@ -383,8 +383,7 @@ WRITE result.`;
   it("DIV, short hex, length 1", async () => {
     const code = `
     DATA crc TYPE x LENGTH 1.
-    DATA minus_one TYPE i VALUE -1.
-    crc = minus_one.
+    crc = -1.
     crc = crc DIV 2.
     WRITE crc.`;
     const js = await run(code);

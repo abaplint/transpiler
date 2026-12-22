@@ -86,7 +86,6 @@ ASSERT lv_r = -15.`);
 
   it("division by zero is CX_SY_ZERODIVIDE and keeps the target, 0 / 0 is 0, text that is no number, also 1E3", async () => {
     await run(`
-DATA lv_text TYPE string.
 DATA lv_a TYPE i VALUE 7.
 DATA lv_b TYPE i.
 DATA lv_r TYPE i VALUE 5.
@@ -112,14 +111,12 @@ CLEAR lv_a.
 lv_r = lv_a / lv_b.
 ASSERT lv_r = 0.
 TRY.
-    lv_text = 'abc'.
-    lv_r = lv_text.
+    lv_r = 'abc'.
   CATCH cx_sy_conversion_no_number.
     lv_count = lv_count + 1.
 ENDTRY.
 TRY.
-    lv_text = '1E3'.
-    lv_r = lv_text.
+    lv_r = '1E3'.
   CATCH cx_sy_conversion_no_number.
     lv_count = lv_count + 1.
 ENDTRY.
@@ -128,25 +125,18 @@ ASSERT lv_count = 5.`);
 
   it("from text: sign last, blanks, decimals rounded half away from zero, plus sign, empty", async () => {
     await run(`
-DATA lv_text TYPE string.
 DATA lv_r TYPE i.
-lv_text = '12-'.
-lv_r = lv_text.
+lv_r = '12-'.
 ASSERT lv_r = -12.
-lv_text = ' 12 '.
-lv_r = lv_text.
+lv_r = ' 12 '.
 ASSERT lv_r = 12.
-lv_text = '2.5'.
-lv_r = lv_text.
+lv_r = '2.5'.
 ASSERT lv_r = 3.
-lv_text = '-2.5'.
-lv_r = lv_text.
+lv_r = '-2.5'.
 ASSERT lv_r = -3.
-lv_text = '+7'.
-lv_r = lv_text.
+lv_r = '+7'.
 ASSERT lv_r = 7.
-lv_text = ''.
-lv_r = lv_text.
+lv_r = ''.
 ASSERT lv_r = 0.`);
   });
 
