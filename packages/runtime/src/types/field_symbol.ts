@@ -17,6 +17,8 @@ export class FieldSymbol  {
   private pointer: PointerType;
   private casting: boolean;
   private readonly type: PointerType;
+  // set while a LOOP ... ASSIGNING this field symbol runs, the row it is to point at
+  private loopRow: {row: unknown} | undefined = undefined;
 
   public constructor(type?: PointerType) {
     this.pointer = undefined;
@@ -38,7 +40,20 @@ export class FieldSymbol  {
   }
 
   public assign(pointer: PointerType) {
+    if (this.loopRow !== undefined && pointer !== this.loopRow.row) {
+      // the field symbol of a running LOOP ... ASSIGNING cannot be pointed elsewhere
+      throw new Error("ITAB_ILLEGAL_REG");
+    }
     this.pointer = pointer;
+  }
+
+  /** LOOP ... ASSIGNING registers the field symbol with the row it hands out, undefined releases it */
+  public setLoopRow(loopRow: {row: unknown} | undefined): void {
+    this.loopRow = loopRow;
+  }
+
+  public getLoopRow(): {row: unknown} | undefined {
+    return this.loopRow;
   }
 
   public getType() {
@@ -54,6 +69,9 @@ export class FieldSymbol  {
   }
 
   public unassign(): void {
+    if (this.loopRow !== undefined) {
+      throw new Error("ITAB_ILLEGAL_REG");
+    }
     this.pointer = undefined;
   }
 

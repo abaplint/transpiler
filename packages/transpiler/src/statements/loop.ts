@@ -49,6 +49,8 @@ export class LoopTranspiler implements IStatementTranspiler {
 
     this.unique = UniqueIdentifier.get();
     let target = "";
+    // LOOP ... ASSIGNING <fs> or REFERENCE INTO dref: the runtime keeps <fs> or dref on the loop row
+    let registered: string | undefined = undefined;
     // the abap expression the target-assignment line should map back to
     let targetNode: abaplint.Nodes.ExpressionNode | undefined = undefined;
     const into = this.determineInto(node);
@@ -64,6 +66,11 @@ export class LoopTranspiler implements IStatementTranspiler {
       if (concat.includes(" REFERENCE INTO ")) {
         // target is assumed to be a data reference
         target = t + ".assign(" + this.unique + ");";
+        // a plain variable only, not a component or an attribute reached through a reference
+        if (into.get() instanceof abaplint.Expressions.TargetField
+            || (into.getChildren().length === 1 && into.getFirstChild()?.get() instanceof abaplint.Expressions.TargetField)) {
+          registered = t;
+        }
       } else if (typ instanceof abaplint.BasicTypes.DataReference) {
         // row type and target is assumed to be data references
         target = t + ".assign(" + this.unique + ".getPointer());";
@@ -75,7 +82,8 @@ export class LoopTranspiler implements IStatementTranspiler {
         ?.findFirstExpression(abaplint.Expressions.FieldSymbol);
       if (assigning) {
         targetNode = assigning;
-        target = traversal.traverse(assigning).getCode() + ".assign(" + this.unique + ");";
+        registered = traversal.traverse(assigning).getCode();
+        target = registered + ".assign(" + this.unique + ");";
       } else if (!node.concatTokens().toUpperCase().includes(" TRANSPORTING NO FIELDS") && this.hasHeaderLine(loopSource, traversal)) {
         // LOOP AT itab. without a target: the row goes into the header line of the table
         target = source + ".getHeader().set(" + this.unique + ");";
@@ -130,6 +138,10 @@ export class LoopTranspiler implements IStatementTranspiler {
         code = `"transpiler, const dynamic loop where todo"`;
       }
       extra.push(`dynamicWhere: {condition: ${code}, evaluate: (name) => {try { return eval(name);} catch {}}}`);
+    }
+
+    if (registered !== undefined && node.findDirectExpression(abaplint.Expressions.LoopGroupBy) === undefined) {
+      extra.push("registered: " + registered);
     }
 
     if (this.atLast !== undefined) {
