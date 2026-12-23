@@ -1,6 +1,7 @@
 import {Nodes, Expressions} from "@abaplint/core";
 import * as abaplint from "@abaplint/core";
 import {IExpressionTranspiler} from "./_expression_transpiler";
+import {StaticClassToCreate} from "../object_creation";
 import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
 import {TypeNameOrInfer} from "./type_name_or_infer";
@@ -51,8 +52,8 @@ export class NewObjectTranspiler implements IExpressionTranspiler {
         para = `{${pname}: ${traversal.traverse(node.getChildren()[3]).getCode()}}`;
       }
 
-      const clas = traversal.lookupClassOrInterface(type.getIdentifierName(), node.getFirstToken());
-      ret.appendString(traversal.toType(type) + ".set(await (new " + clas + "()).constructor_(" + para + "))");
+      const clas = new StaticClassToCreate(type.getIdentifierName(), node.getFirstToken(), traversal);
+      ret.appendString(traversal.toType(type) + ".set(" + clas.create(para) + ")");
     } else {
       if (typeNameOrInfer.concatTokens() === "#" && type instanceof abaplint.BasicTypes.DataReference) {
         // NEW #( ) infers the type of the target, a data reference: the new data object has the referenced type

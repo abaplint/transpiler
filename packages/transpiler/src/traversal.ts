@@ -1,3 +1,5 @@
+import {StaticAttributeAccess} from "./static_attribute_access";
+import {IClassNaming} from "./_class_lookup";
 import * as abaplint from "@abaplint/core";
 import * as StatementTranspilers from "./statements";
 import * as ExpressionTranspilers from "./expressions";
@@ -53,7 +55,7 @@ export function referencesAt(scope: abaplint.ISpaghettiScopeNode, token: abaplin
   return found.map(n => references[n]);
 }
 
-export class Traversal {
+export class Traversal implements IClassNaming {
   private readonly spaghetti: abaplint.ISpaghettiScope;
   private readonly file: abaplint.ABAPFile;
   private readonly obj: abaplint.ABAPObject;
@@ -1355,6 +1357,7 @@ this.CONSTRUCTING = undefined;\n`;
     for (const c of node.getChildren()) {
       if (programLevel === true) {
         ret.appendString(InlineDeclarations.buildDeclarations(c, this, true));
+        ret.appendString(this.programLevelClassConstructorChecks(c));
       }
       if (c instanceof abaplint.Nodes.StructureNode && Traversal.isDeclaration(c) === false) {
         ret.appendChunk(this.declareNestedEarly(c));
@@ -1394,6 +1397,14 @@ this.CONSTRUCTING = undefined;\n`;
       this.emittingEarly = false;
     }
     return ret;
+  }
+
+  /** program level code has no procedure entry, the checks go before each statement or block, declarations have none */
+  private programLevelClassConstructorChecks(node: abaplint.INode): string {
+    if (node instanceof abaplint.Nodes.StructureNode && Traversal.isDeclaration(node)) {
+      return "";
+    }
+    return StaticAttributeAccess.entryChecks(node, this);
   }
 
   private static isDeclaration(node: abaplint.Nodes.StructureNode): boolean {
@@ -1473,6 +1484,7 @@ this.CONSTRUCTING = undefined;\n`;
           ret.appendChunk(this.traverse(n));
         } else if (n instanceof abaplint.Nodes.StructureNode) {
           ret.appendChunk(this.declareNestedEarly(n));
+          main.appendString(StaticAttributeAccess.entryChecks(n, this));
           this.blockDepth++;
           try {
             main.appendChunk(this.traverseStructure(n));
@@ -1480,6 +1492,7 @@ this.CONSTRUCTING = undefined;\n`;
             this.blockDepth--;
           }
         } else {
+          main.appendString(StaticAttributeAccess.entryChecks(n, this));
           main.appendChunk(this.traverse(n));
         }
       }

@@ -46,6 +46,9 @@ export class TryTranspiler implements IStructureTranspiler {
 
     const ret = new Chunk();
     ret.appendString(`} catch (e) {\n`);
+    // the runtime raises some exceptions synchronously, without the class constructors of their class, see
+    // throwError: they run here, before the first CATCH or CLEANUP block can use the exception
+    ret.appendString(`if (e?.constructor?.INTERNAL_CCTOR_DONE === false) await abap.classConstructor(e.constructor);\n`);
 
     let first = true;
     for (const n of nodes) {

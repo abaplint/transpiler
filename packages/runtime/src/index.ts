@@ -19,6 +19,7 @@ import {MemoryConsole} from "./console/memory_console";
 import {buildDbTableName} from "./prefix";
 import {IntegerFactory} from "./integer_factory";
 import {dynamicCallLookup, dynamicClassLookup} from "./dynamic_call_lookup";
+import {classConstructor, staticAttributeClass} from "./class_constructor";
 import {CharacterFactory} from "./character_factory";
 import {ABAPEventing} from "./abap_eventing";
 import {isLineNotFound} from "./is_line_not_found";
@@ -84,6 +85,8 @@ export class ABAP {
   public ClassicError = ClassicError;
   public dynamicCallLookup = dynamicCallLookup;
   public dynamicClassLookup = dynamicClassLookup;
+  public classConstructor = classConstructor;
+  public staticAttributeClass = (name: string, cls?: any) => staticAttributeClass(this.Classes, name, cls);
   public parametersCall = parametersCall;
   public eventing = new ABAPEventing();
   public alphaIn = alphaIn;
