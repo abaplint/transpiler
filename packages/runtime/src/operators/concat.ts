@@ -1,4 +1,4 @@
-import {Character, String} from "../types";
+import {Character, FieldSymbol, String} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 
@@ -12,20 +12,19 @@ export function concat(left: INumeric | ICharacter | string | number | any[], ri
     return res;
   }
 
-  let val = "";
-  if (typeof left === "string" || typeof left === "number") {
-    val += left;
-  } else if (left instanceof Character) {
-    val += left.getTrimEnd();
-  } else {
-    val += left.get();
+  return new String().set(toText(left) + toText(right));
+}
+
+function toText(value: INumeric | ICharacter | string | number): string {
+  if (typeof value === "string" || typeof value === "number") {
+    return value + "";
+  } else if (value instanceof Character) {
+    return value.getTrimEnd();
   }
-  if (typeof right === "string" || typeof right === "number") {
-    val += right;
-  } else if (right instanceof Character) {
-    val += right.getTrimEnd();
-  } else {
-    val += right.get();
+  const field = value instanceof FieldSymbol ? value.getPointer() : value;
+  if (field instanceof String) {
+    // an enumerated value is the name of its constant
+    return field.getText();
   }
-  return new String().set(val);
+  return value.get() + "";
 }
