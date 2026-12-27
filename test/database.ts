@@ -3494,6 +3494,35 @@ CLOSE CURSOR dbcur.`;
     });
   });
 
+  for (const {orderBy, expected} of [
+    {orderBy: "msgnr DESCENDING", expected: "123\n000"},
+    {orderBy: "arbgb ASCENDING, msgnr DESCENDING", expected: "123\n000"},
+    {orderBy: "t100~msgnr", expected: "000\n123"},
+    {orderBy: "PRIMARY KEY", expected: "000\n123"},
+  ]) {
+    it("OPEN CURSOR, ORDER BY " + orderBy, async () => {
+      const code = `
+DATA dbcur TYPE cursor.
+DATA wa    TYPE t100.
+OPEN CURSOR dbcur FOR SELECT * FROM t100 WHERE arbgb = 'ZAG_UNIT_TEST' ORDER BY ${orderBy}.
+DO.
+  FETCH NEXT CURSOR dbcur INTO wa.
+  IF sy-subrc <> 0.
+    EXIT.
+  ENDIF.
+  WRITE / wa-msgnr.
+ENDDO.
+CLOSE CURSOR dbcur.`;
+      const files = [
+        {filename: "zfoobar.prog.abap", contents: code},
+        {filename: "t100.tabl.xml", contents: tabl_t100xml},
+        {filename: "zag_unit_test.msag.xml", contents: msag_zag_unit_test}];
+      await runAllDatabases(abap, files, () => {
+        expect(abap.console.get()).to.equal(expected);
+      });
+    });
+  }
+
   it("OPEN CURSOR, dynamic table with UP TO and WHERE", async () => {
     const code = `
 DATA cur TYPE cursor.
