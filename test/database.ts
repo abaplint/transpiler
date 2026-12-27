@@ -1751,6 +1751,61 @@ WRITE / lv_n.`;
     });
   });
 
+  it("DELETE FROM @wa, only the row with the key of the work area", async () => {
+    const code = `
+DATA ls TYPE zdbw.
+DATA lv_n TYPE i.
+ls-id = 'D'.
+ls-val = 11.
+INSERT zdbw FROM @ls.
+ls-id = 'E'.
+ls-val = 12.
+INSERT zdbw FROM @ls.
+ls-id = 'D'.
+ls-val = 18.
+DELETE zdbw FROM @ls.
+WRITE: / sy-subrc, sy-dbcnt.
+SELECT COUNT(*) FROM zdbw INTO @lv_n.
+WRITE / lv_n.
+DELETE zdbw FROM @ls.
+WRITE: / sy-subrc, sy-dbcnt.
+DELETE zdbw FROM @( VALUE #( id = 'E' ) ).
+WRITE: / sy-subrc, sy-dbcnt.
+SELECT COUNT(*) FROM zdbw INTO @lv_n.
+WRITE / lv_n.`;
+    const files = [
+      {filename: "zfoobar_database.prog.abap", contents: code},
+      {filename: "zdbw.tabl.xml", contents: tabl_zdbw}];
+    await runAllDatabases(abap, files, () => {
+      expect(abap.console.get()).to.equal("01\n1\n40\n01\n0");
+    });
+  });
+
+  it("DELETE FROM @wa, a work area without a key field of the table deletes nothing", async () => {
+    const code = `
+DATA ls TYPE zdbw.
+DATA: BEGIN OF ls_other,
+        foo TYPE c LENGTH 1,
+      END OF ls_other.
+DATA lv_n TYPE i.
+ls-id = 'D'.
+INSERT zdbw FROM @ls.
+DELETE zdbw FROM @ls_other.`;
+    const files = [
+      {filename: "zfoobar_database.prog.abap", contents: code},
+      {filename: "zdbw.tabl.xml", contents: tabl_zdbw}];
+    const js = await runRilesSqlite(abap, files);
+    let error = "";
+    try {
+      await new AsyncFunction("abap", js)(abap);
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    expect(error).to.equal("deleteDatabase, no key field in the work area");
+    const {rows} = await abap.context.databaseConnections["DEFAULT"].select({select: "SELECT * FROM zdbw"});
+    expect(rows.length).to.equal(1);
+  });
+
   it("DELETE WHERE", async () => {
     const code = `
     DATA ls_t100 TYPE t100.
