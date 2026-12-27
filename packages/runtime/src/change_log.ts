@@ -83,7 +83,7 @@ export function keyCondition(table: string, row: Structure): string {
   return changeLogKeyFields(table)
     .map(k => k.toLowerCase())
     .filter(k => values[k] !== undefined)
-    .map(k => `"${k}" = '${sqlEscape(values[k].get())}'`)
+    .map(k => `"${k}" = '${sqlEscape(values[k])}'`)
     .join(" AND ");
 }
 

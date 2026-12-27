@@ -1,3 +1,4 @@
+import {sqlValue} from "./sql_value";
 import {Table} from "./types";
 
 function toSQLValue(value: any): string {
@@ -63,7 +64,7 @@ export function expandIN(fieldName: string, table: Table, sqlExpression = false)
     if (sign !== "I" && sign !== "E") {
       throw new Error(`IN, ${sign} ${option} not supported`);
     }
-    const cond = rowCondition(field, sign, option, row.get().low?.get(), row.get().high?.get());
+    const cond = rowCondition(field, sign, option, sqlValue(row.get().low), sqlValue(row.get().high));
     if (sign === "I") {
       include.push(cond);
     } else {

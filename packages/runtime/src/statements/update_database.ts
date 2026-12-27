@@ -55,7 +55,7 @@ export async function updateDatabase(table: string | ICharacter, options: IUpdat
   if (options.from) {
     const structure = options.from.get();
     for (const k of Object.keys(structure)) {
-      const str = k + " = " + toValue(structure[k].get());
+      const str = k + " = " + toValue(structure[k]);
       if (keys.includes(k.toUpperCase())) {
         where.push(str);
       } else {

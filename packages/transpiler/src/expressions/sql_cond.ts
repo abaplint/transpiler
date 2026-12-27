@@ -234,10 +234,10 @@ export class SQLCondTranspiler implements IExpressionTranspiler {
     const hostExpression = source.findDirectExpression(abaplint.Expressions.Source);
     const alias = source.findDirectExpression(abaplint.Expressions.SQLAliasField);
     if (source.getFirstToken().getStr() === "@" && hostExpression) {
-      const code = new SourceTranspiler(true).transpile(hostExpression, traversal).getCode();
+      const code = new SourceTranspiler(numericHost).transpile(hostExpression, traversal).getCode();
       ret += this.sqlHost(code, numericHost);
     } else if (simple && simple.findDirectExpression(abaplint.Expressions.Constant) === undefined) {
-      const code = new SimpleSource3Transpiler(true).transpile(simple, traversal).getCode();
+      const code = new SimpleSource3Transpiler(numericHost).transpile(simple, traversal).getCode();
       ret += this.sqlHost(code, numericHost);
     } else if (alias) {
       // SQLAliasField might be a SQL reference or value from ABAP interface
@@ -271,6 +271,7 @@ export class SQLCondTranspiler implements IExpressionTranspiler {
     return ret;
   }
 
+  /** code: the data object, the runtime takes its value; with numericHost the value itself */
   private sqlHost(code: string, numericHost: boolean): string {
     if (numericHost) {
       return `" + ((value) => typeof value === "number" || typeof value === "bigint" ? value `
@@ -299,7 +300,7 @@ export class SQLCondTranspiler implements IExpressionTranspiler {
       if (hostExpression
           && child instanceof abaplint.Nodes.ExpressionNode
           && child.get() instanceof abaplint.Expressions.SimpleSource3) {
-        const code = new SimpleSource3Transpiler(true).transpile(child, traversal).getCode();
+        const code = new SimpleSource3Transpiler().transpile(child, traversal).getCode();
         ret += `'" + abap.sqlEscape(${code}) + "'`;
         hostExpression = false;
       } else if ((child.get() instanceof abaplint.Expressions.SQLFieldName
@@ -371,7 +372,6 @@ export class SQLCondTranspiler implements IExpressionTranspiler {
         code += `.get().${component}`;
       }
     }
-    code += ".get()";
 
     const field = new SQLFieldNameTranspiler().transpile(fieldName, traversal).getCode();
     return `${field} ${this.sqlOperator(operator.concatTokens())} '" + abap.sqlEscape(${code}) + "'`;
