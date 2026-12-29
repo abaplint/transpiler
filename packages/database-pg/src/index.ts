@@ -266,16 +266,7 @@ export class PostgresDatabaseClient implements DB.DatabaseClient {
 
     let res: undefined | pg.QueryResult<any>;
 
-    options.select = options.select.replace(/ UP TO (\d+) ROWS(.*)/i, "$2 LIMIT $1");
-    if (options.primaryKey) {
-      options.select = options.select.replace(/ ORDER BY PRIMARY KEY/i, " ORDER BY " + options.primaryKey.join(", "));
-    } else {
-      options.select = options.select.replace(/ ORDER BY PRIMARY KEY/i, "");
-    }
-    options.select = options.select.replace(/ ASCENDING/ig, " ASC");
-    options.select = options.select.replace(/ DESCENDING/ig, " DESC");
-    options.select = options.select.replace(/~/g, ".");
-    options.select = options.select.replace(/ LIMIT 0/g, "");
+    options.select = this.rewrite(options);
     if (options.forUpdate === true) {
       options.select += " FOR UPDATE";
     }
@@ -317,13 +308,29 @@ export class PostgresDatabaseClient implements DB.DatabaseClient {
     return rows;
   }
 
+  /** ABAP SQL as the runtime emits it, into what the database takes */
+  private rewrite(options: DB.SelectDatabaseOptions): string {
+    let select = options.select;
+    select = select.replace(/ UP TO (\d+) ROWS(.*)/i, "$2 LIMIT $1");
+    if (options.primaryKey) {
+      select = select.replace(/ ORDER BY PRIMARY KEY/i, " ORDER BY " + options.primaryKey.join(", "));
+    } else {
+      select = select.replace(/ ORDER BY PRIMARY KEY/i, "");
+    }
+    select = select.replace(/ ASCENDING/ig, " ASC");
+    select = select.replace(/ DESCENDING/ig, " DESC");
+    select = select.replace(/~/g, ".");
+    select = select.replace(/ LIMIT 0/g, "");
+    return select;
+  }
+
   public async openCursor(options: DB.SelectDatabaseOptions): Promise<DB.DatabaseCursorCallbacks> {
     this.checkFatal();
     if (this.lazy === true && this.pool === undefined) {
       await this.connect();
     }
 
-    const select = options.select.replace(/ UP TO (\d+) ROWS(.*)/i, "$2 LIMIT $1");
+    const select = this.rewrite(options);
 
     // A pg-cursor blocks its connection until it is closed. Materialize cursors
     // opened inside a transaction so they both see the LUW's uncommitted changes
