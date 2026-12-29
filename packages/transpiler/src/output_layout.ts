@@ -119,9 +119,27 @@ export class OutputLayout {
 
   public objectModule(obj: abaplint.IObject, suffix = ""): string {
     const identifier = {name: obj.getName(), type: obj.getType()};
-    const filename = obj.getName().toLowerCase().replace(/\//g, "#") + "." + obj.getType().toLowerCase() + suffix + ".mjs";
+    const filename = moduleBasename(obj) + "." + obj.getType().toLowerCase() + suffix + ".mjs";
     return this.file(identifier, filename);
   }
+}
+
+/** The name part of an object's output modules, spelled as in its source files.
+ * Handlers derive output filenames from the source files, so the imports must too:
+ * abaplint decodes the percent escapes abapGit puts in a filename, the name of
+ * zo4d_06_plasma%2epng.w3mi.xml is ZO4D_06_PLASMA.PNG, but the module written
+ * for it is zo4d_06_plasma%2epng.w3mi.mjs. */
+export function moduleBasename(obj: abaplint.IObject): string {
+  const marker = "." + obj.getType().toLowerCase() + ".";
+  for (const file of obj.getFiles()) {
+    const base = file.getFilename().split(/[\\/]/).pop()!.toLowerCase();
+    const index = base.indexOf(marker);
+    if (index > 0) {
+      return base.substring(0, index);
+    }
+  }
+  // objects without files, eg. generated ones
+  return obj.getName().toLowerCase().replace(/\//g, "#");
 }
 
 /** Escape each segment without turning directory separators into namespace markers. */

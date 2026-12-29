@@ -1,4 +1,5 @@
 import * as abaplint from "@abaplint/core";
+import {moduleBasename} from "../output_layout";
 import {IOutputFile, ITranspilerOptions} from "../types";
 import {Chunk} from "../chunk";
 import {TranspileTypes} from "../transpile_types";
@@ -54,7 +55,7 @@ export class HandleTypePool {
         name: obj.getName(),
         type: obj.getType(),
       },
-      filename: obj.getName().toLowerCase() + "." + obj.getType().toLowerCase() + ".mjs",
+      filename: moduleBasename(obj) + "." + obj.getType().toLowerCase() + ".mjs",
       chunk: chunk,
       requires: [],
       exports: [],

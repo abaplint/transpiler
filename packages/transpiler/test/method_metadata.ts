@@ -147,6 +147,52 @@ ENDCLASS.`;
     expect(methods.OWN.alias_for).to.equal(undefined);
   });
 
+  it("interface method, in a class, named INTF~METH", async () => {
+    const abap = `
+INTERFACE lif.
+  METHODS get RETURNING VALUE(r) TYPE i.
+ENDINTERFACE.
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    INTERFACES lif.
+    ALIASES go FOR lif~get.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD lif~get.
+    r = 1.
+  ENDMETHOD.
+ENDCLASS.`;
+    const methods = await methodsOf(abap, "lcl");
+    expect(Object.keys(methods).sort()).to.deep.equal(["GO", "LIF~GET"]);
+    expect(methods["LIF~GET"].visibility).to.equal("U");
+    expect(methods["LIF~GET"].alias_for).to.equal(undefined);
+    expect(methods["LIF~GET"].parameters.R.parm_kind).to.equal("R");
+    expect(methods.GO.alias_for).to.equal("LIF~GET");
+  });
+
+  it("interface method of an included interface, in a class, named by the included interface", async () => {
+    const abap = `
+INTERFACE lif_base.
+  METHODS run.
+ENDINTERFACE.
+INTERFACE lif.
+  INTERFACES lif_base.
+  METHODS get.
+ENDINTERFACE.
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    INTERFACES lif.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD lif~get.
+  ENDMETHOD.
+  METHOD lif_base~run.
+  ENDMETHOD.
+ENDCLASS.`;
+    const methods = await methodsOf(abap, "lcl");
+    expect(Object.keys(methods).sort()).to.deep.equal(["LIF_BASE~RUN", "LIF~GET"]);
+  });
+
   it("alias for an attribute is not a method", async () => {
     const abap = `
 INTERFACE lif_base.

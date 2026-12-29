@@ -20,9 +20,13 @@ export class DescribeTranspiler implements IStatementTranspiler {
       options.push("type: " + traversal.traverse(type).getCode());
     }
 
-    const length = node.findExpressionAfterToken("LENGTH");
-    if (length) {
-      options.push("length: " + traversal.traverse(length).getCode());
+    // OUTPUT-LENGTH is three tokens. Both lengths can occur in the same statement.
+    const children = node.getChildren();
+    for (const [i, child] of children.entries()) {
+      if (child instanceof abaplint.Nodes.TokenNode && child.concatTokens().toUpperCase() === "LENGTH") {
+        const key = children[i - 1].concatTokens() === "-" ? "outputLength" : "length";
+        options.push(key + ": " + traversal.traverse(children[i + 1]).getCode());
+      }
     }
 
     const decimals = node.findExpressionAfterToken("DECIMALS");

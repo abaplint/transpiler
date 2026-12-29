@@ -4,6 +4,7 @@ import {FieldSymbol, Structure, Table} from "../types";
 import {ICharacter} from "../types/_character";
 import {toValue} from "./insert_database";
 import {ABAP} from "..";
+import {isChangeLogged, keyCondition, readRowsForChangeLog, writeChangeLog} from "../change_log";
 
 declare const abap: ABAP;
 
@@ -53,18 +54,33 @@ export async function deleteDatabase(table: string | ICharacter, options: IDelet
     }
     where = where.join(" AND ");
 
-    const {subrc, dbcnt} = await context.defaultDB().delete({
+    const db = context.defaultDB();
+    // the row as it is in the database, the work area might only contain the key
+    const deleting = isChangeLogged(table) ? await readRowsForChangeLog(table, keyCondition(table, options.from), db) : [];
+
+    const {subrc, dbcnt} = await db.delete({
       table: buildDbTableName(table),
       where,
     });
 
+    if (dbcnt > 0) {
+      await writeChangeLog(table, "D", deleting, db);
+    }
+
     abap.builtin.sy.get().subrc.set(subrc);
     abap.builtin.sy.get().dbcnt.set(dbcnt);
   } else {
-    const {subrc, dbcnt} = await context.defaultDB().delete({
+    const db = context.defaultDB();
+    const deleting = isChangeLogged(table) ? await readRowsForChangeLog(table, options.where || "", db) : [];
+
+    const {subrc, dbcnt} = await db.delete({
       table: buildDbTableName(table),
       where: options.where || "",
     });
+
+    if (dbcnt > 0) {
+      await writeChangeLog(table, "D", deleting, db);
+    }
 
     abap.builtin.sy.get().subrc.set(subrc);
     abap.builtin.sy.get().dbcnt.set(dbcnt);

@@ -14,6 +14,66 @@ describe("Running statements - DESCRIBE", () => {
     abap = new ABAP({console: new MemoryConsole()});
   });
 
+  it("OUTPUT-LENGTH is the display width, separate from the byte length", async () => {
+    const code = `
+    DATA num TYPE i.
+    DATA raw TYPE x LENGTH 4.
+    DATA bytes TYPE i.
+    DATA width TYPE i.
+    DATA kind TYPE c.
+    FIELD-SYMBOLS <field> TYPE any.
+    ASSIGN num TO <field>.
+    DESCRIBE FIELD <field> TYPE kind OUTPUT-LENGTH width LENGTH bytes IN BYTE MODE.
+    ASSERT kind = 'I'.
+    ASSERT width = 11.
+    ASSERT bytes = 4.
+    DESCRIBE FIELD raw LENGTH bytes IN BYTE MODE OUTPUT-LENGTH width.
+    ASSERT bytes = 4.
+    ASSERT width = 8.`;
+    const js = await run(code);
+    await new AsyncFunction("abap", js)(abap);
+  });
+
+  it("OUTPUT-LENGTH of elementary fields", async () => {
+    const code = `
+    DATA width TYPE i.
+    DATA big TYPE int8.
+    DATA amount TYPE p LENGTH 8 DECIMALS 2.
+    DATA whole TYPE p LENGTH 3 DECIMALS 0.
+    DATA binary_float TYPE f.
+    DATA short_float TYPE decfloat16.
+    DATA long_float TYPE decfloat34.
+    DATA chars TYPE c LENGTH 10.
+    DATA digits TYPE n LENGTH 6.
+    DATA day TYPE d.
+    DATA clock TYPE t.
+    DATA text TYPE string.
+    DESCRIBE FIELD big OUTPUT-LENGTH width.
+    ASSERT width = 20.
+    DESCRIBE FIELD amount OUTPUT-LENGTH width.
+    ASSERT width = 17.
+    DESCRIBE FIELD whole OUTPUT-LENGTH width.
+    ASSERT width = 6.
+    DESCRIBE FIELD binary_float OUTPUT-LENGTH width.
+    ASSERT width = 24.
+    DESCRIBE FIELD short_float OUTPUT-LENGTH width.
+    ASSERT width = 24.
+    DESCRIBE FIELD long_float OUTPUT-LENGTH width.
+    ASSERT width = 46.
+    DESCRIBE FIELD chars OUTPUT-LENGTH width.
+    ASSERT width = 10.
+    DESCRIBE FIELD digits OUTPUT-LENGTH width.
+    ASSERT width = 6.
+    DESCRIBE FIELD day OUTPUT-LENGTH width.
+    ASSERT width = 8.
+    DESCRIBE FIELD clock OUTPUT-LENGTH width.
+    ASSERT width = 6.
+    DESCRIBE FIELD text OUTPUT-LENGTH width.
+    ASSERT width = 0.`;
+    const js = await run(code);
+    await new AsyncFunction("abap", js)(abap);
+  });
+
   it("DESCRIBE with field symbol", async () => {
     const code = `
     DATA lv_length TYPE i.

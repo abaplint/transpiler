@@ -20,6 +20,8 @@ export async function parametersCall(method: (params: any) => Promise<any>, para
 
   const res = await method(input);
   if (res !== undefined) {
-    receiving?.set(res);
+    // through the reference into the caller's variable, set() on the reference itself would
+    // re-point it when the result is a data reference
+    receiving?.dereference()?.set(res);
   }
 }

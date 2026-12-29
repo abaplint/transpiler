@@ -1020,6 +1020,11 @@ CLASS lcl IMPLEMENTATION.
     result = xstrlen( bytes ).
   ENDMETHOD.
   METHOD len_value.
+    DATA kind TYPE c LENGTH 1.
+    DATA len TYPE i.
+    DESCRIBE FIELD bytes TYPE kind LENGTH len IN BYTE MODE.
+    ASSERT kind = 'X'.
+    ASSERT len = 0.
     result = xstrlen( bytes ).
   ENDMETHOD.
 ENDCLASS.

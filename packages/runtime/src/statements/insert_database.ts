@@ -4,6 +4,7 @@ import {String, Structure, Table} from "../types";
 import {ICharacter} from "../types/_character";
 import {ABAP} from "..";
 import {throwErrorWithParameters} from "../throw_error";
+import {isChangeLogged, writeChangeLog} from "../change_log";
 
 declare const abap: ABAP;
 
@@ -80,6 +81,10 @@ export async function insertDatabase(table: string | ICharacter, options: IInser
     columns,
     values,
   });
+
+  if (subrc === 0 && isChangeLogged(table)) {
+    await writeChangeLog(table, "I", [options.values!], db);
+  }
 
   abap.builtin.sy.get().subrc.set(subrc);
   abap.builtin.sy.get().dbcnt.set(dbcnt);

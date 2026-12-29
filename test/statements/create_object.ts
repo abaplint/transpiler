@@ -776,4 +776,41 @@ ENDCLASS.`},
     expect(message).to.equal("Void type: CL_UNKNOWN_BASE");
   });
 
+  it("CREATE OBJECT, dynamic name, PARAMETER-TABLE", async () => {
+    const code = `
+CLASS lcl_bar DEFINITION.
+  PUBLIC SECTION.
+    METHODS constructor IMPORTING val TYPE i.
+ENDCLASS.
+CLASS lcl_bar IMPLEMENTATION.
+  METHOD constructor.
+    WRITE val.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  TYPES: BEGIN OF abap_parmbind,
+           name  TYPE c LENGTH 30,
+           kind  TYPE c LENGTH 1,
+           value TYPE REF TO data,
+         END OF abap_parmbind.
+  TYPES abap_parmbind_tab TYPE HASHED TABLE OF abap_parmbind WITH UNIQUE KEY name.
+
+  DATA tab TYPE abap_parmbind_tab.
+  DATA row LIKE LINE OF tab.
+  DATA obj TYPE REF TO object.
+  row-name = 'VAL'.
+  row-kind = 'E'.
+  GET REFERENCE OF 5 INTO row-value.
+  INSERT row INTO TABLE tab.
+  CREATE OBJECT obj TYPE ('LCL_BAR') PARAMETER-TABLE tab.
+  IF obj IS BOUND.
+    WRITE / 'bound'.
+  ENDIF.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("5\nbound");
+  });
+
 });

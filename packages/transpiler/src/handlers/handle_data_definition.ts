@@ -1,4 +1,5 @@
 import * as abaplint from "@abaplint/core";
+import {moduleBasename} from "../output_layout";
 import {Chunk} from "../chunk";
 import {TranspileTypes} from "../transpile_types";
 import {IOutputFile} from "../types";
@@ -13,7 +14,7 @@ export class HandleDataDefinition {
     if (obj.findSourceFile() === undefined) {
       return [];
     }
-    const filename = obj.getName().toLowerCase().replace(/\//g, "#") + ".ddls.mjs";
+    const filename = moduleBasename(obj) + ".ddls.mjs";
 
     const cds = this.metadata.build(obj);
     const type = this.withoutAssociations(obj.parseType(reg), cds);

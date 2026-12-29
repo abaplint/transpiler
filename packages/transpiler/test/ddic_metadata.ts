@@ -52,7 +52,7 @@ const carridDtel = `<?xml version="1.0" encoding="utf-8"?>
  </asx:abap>
 </abapGit>`;
 
-function flightTabl(tabclass: string) {
+function flightTabl(tabclass: string, dd09l = "") {
   return `<?xml version="1.0" encoding="utf-8"?>
 <abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0">
  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
@@ -65,6 +65,7 @@ function flightTabl(tabclass: string) {
     <CONTFLAG>A</CONTFLAG>
     <EXCLASS>1</EXCLASS>
    </DD02V>
+   ${dd09l}
    <DD03P_TABLE>
     <DD03P>
      <FIELDNAME>CARRID</FIELDNAME>
@@ -180,6 +181,26 @@ describe("DDIC metadata for RTTI", () => {
     const code = output.find(file => file.filename === "zflight.tabl.mjs")!.chunk.getCode();
 
     expect(code).to.include(`"description": "Flights",\n  "tableCategory": "TRANSP",\n  "deliveryClass": "A",`);
+    expect(code).to.include(`"changeLogging": false,`);
+  });
+
+  it("TABL, log data changes, DD09L-PROTOKOLL", async () => {
+    const dd09l = `<DD09L>
+    <TABNAME>ZFLIGHT</TABNAME>
+    <AS4LOCAL>A</AS4LOCAL>
+    <TABKAT>0</TABKAT>
+    <TABART>APPL0</TABART>
+    <PROTOKOLL>X</PROTOKOLL>
+    <BUFALLOW>N</BUFALLOW>
+   </DD09L>`;
+    const output = await runFiles([
+      {filename: "zcarrid.doma.xml", contents: carridDoma},
+      {filename: "zcarrid.dtel.xml", contents: carridDtel},
+      {filename: "zflight.tabl.xml", contents: flightTabl("TRANSP", dd09l)},
+    ]);
+    const code = output.find(file => file.filename === "zflight.tabl.mjs")!.chunk.getCode();
+
+    expect(code).to.include(`"deliveryClass": "A",\n  "changeLogging": true,`);
   });
 
   it("TABL, structure category", async () => {

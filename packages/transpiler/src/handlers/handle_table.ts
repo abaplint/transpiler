@@ -23,6 +23,7 @@ export class HandleTable {
   "description": ${JSON.stringify(obj.getDescription())},
   "tableCategory": ${JSON.stringify(obj.getTableCategory())},
   "deliveryClass": ${JSON.stringify(obj.getDeliveryClass())},
+  "changeLogging": ${JSON.stringify(obj.isChangeLoggingEnabled())},
 };`;
     const chunk = new Chunk(body);
     const helpers = typeFactory.finalize(chunk);

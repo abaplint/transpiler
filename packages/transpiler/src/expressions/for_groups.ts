@@ -18,14 +18,19 @@ export class ForGroupsTranspiler {
   public transpile(forExpression: Nodes.ExpressionNode, traversal: Traversal): ForGroupsDescriptor {
     const targets = forExpression.getChildren().filter(c => c instanceof Nodes.ExpressionNode
       && (c.get() instanceof Expressions.TargetField || c.get() instanceof Expressions.TargetFieldSymbol)) as Nodes.ExpressionNode[];
-    const source = forExpression.findDirectExpression(Expressions.Source);
+    // first Source is the table after IN, the GROUP BY key is the Source after GROUP BY
+    const sources = forExpression.findDirectExpressions(Expressions.Source);
+    const source = sources[0];
     if (targets.length !== 2 || source === undefined) {
       throw new Error("FOR GROUPS, unexpected structure, " + forExpression.concatTokens());
     }
     if (forExpression.findDirectExpression(Expressions.LoopGroupByComponent)) {
       throw new Error("FOR GROUPS, GROUP BY with components, todo, " + forExpression.concatTokens());
     }
-    const groupBy = forExpression.findDirectExpression(Expressions.FieldChain);
+    const groupByToken = forExpression.findDirectTokenByText("BY");
+    const groupBy = groupByToken === undefined
+      ? undefined
+      : sources.find(s => s.getFirstToken().getStart().isAfter(groupByToken.getStart()));
     if (groupBy === undefined) {
       throw new Error("FOR GROUPS, GROUP BY expected, " + forExpression.concatTokens());
     }
