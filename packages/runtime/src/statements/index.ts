@@ -49,6 +49,7 @@ import {IOpenCursorDatabaseOptions, openCursor} from "./open_cursor";
 import {closeCursor} from "./close_cursor";
 import {setHandler} from "./set_handler";
 import {split} from "./split";
+import {sum} from "./sum";
 import {translate} from "./translate";
 import {callTransaction} from "./call_transaction";
 import {IUpdateDatabaseOptions, updateDatabase} from "./update_database";
@@ -106,6 +107,7 @@ export class Statements {
   public shift = shift;
   public sort = sort;
   public split = split;
+  public sum = sum;
   public translate = translate;
   public receive = receive;
   public callTransaction = callTransaction;
