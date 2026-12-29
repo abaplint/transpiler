@@ -1062,6 +1062,98 @@ ENDSELECT.`;
     }, {snowflake: false});
   });
 
+  for (const {name, code, expected} of [
+    {name: "work area with other component names",
+      code: `
+DATA: BEGIN OF ls,
+        nr TYPE t100-msgnr,
+        tx TYPE t100-text,
+      END OF ls.
+SELECT msgnr text FROM t100 INTO ls ORDER BY msgnr.
+  WRITE / |{ ls-nr } { ls-tx }|.
+ENDSELECT.`,
+      expected: "000 hello world\n123 blah"},
+    {name: "elementary target",
+      code: `
+DATA lv_nr TYPE t100-msgnr.
+SELECT msgnr FROM t100 INTO lv_nr ORDER BY msgnr.
+  WRITE / lv_nr.
+ENDSELECT.`,
+      expected: "000\n123"},
+    {name: "elementary target behind a field symbol",
+      code: `
+DATA lv_nr TYPE t100-msgnr.
+FIELD-SYMBOLS <lv_nr> TYPE t100-msgnr.
+ASSIGN lv_nr TO <lv_nr>.
+SELECT msgnr FROM t100 INTO <lv_nr> ORDER BY msgnr.
+  WRITE / lv_nr.
+ENDSELECT.`,
+      expected: "000\n123"},
+    {name: "inline declaration",
+      code: `
+SELECT msgnr, text FROM t100 ORDER BY msgnr INTO @DATA(ls).
+  WRITE / |{ ls-msgnr } { ls-text }|.
+ENDSELECT.`,
+      expected: "000 hello world\n123 blah"},
+    {name: "components without a column keep their value",
+      code: `
+DATA: BEGIN OF ls,
+        nr   TYPE t100-msgnr,
+        tx   TYPE t100-text,
+        rest TYPE c LENGTH 4,
+      END OF ls.
+ls-rest = 'kept'.
+SELECT msgnr text FROM t100 INTO ls ORDER BY msgnr.
+  WRITE / |{ ls-nr } { ls-tx } { ls-rest }|.
+ENDSELECT.`,
+      expected: "000 hello world kept\n123 blah kept"},
+    {name: "CORRESPONDING FIELDS OF, an alias and a component without a column",
+      code: `
+DATA: BEGIN OF ls,
+        rest  TYPE c LENGTH 4,
+        tx    TYPE t100-text,
+        msgnr TYPE t100-msgnr,
+      END OF ls.
+ls-rest = 'kept'.
+SELECT msgnr, text AS tx FROM t100 ORDER BY msgnr INTO CORRESPONDING FIELDS OF @ls.
+  WRITE / |{ ls-msgnr } { ls-tx } { ls-rest }|.
+ENDSELECT.`,
+      expected: "000 hello world kept\n123 blah kept"},
+    {name: "aggregate and GROUP BY",
+      code: `
+DATA: BEGIN OF ls,
+        class TYPE t100-arbgb,
+        count TYPE i,
+      END OF ls.
+SELECT arbgb COUNT( * ) FROM t100 INTO ls GROUP BY arbgb.
+  WRITE / |{ ls-class } { ls-count }|.
+ENDSELECT.`,
+      expected: "ZAG_UNIT_TEST 2"},
+    {name: "PACKAGE SIZE INTO TABLE",
+      code: `
+DATA: BEGIN OF ls,
+        nr TYPE t100-msgnr,
+        tx TYPE t100-text,
+      END OF ls.
+DATA lt LIKE STANDARD TABLE OF ls WITH DEFAULT KEY.
+SELECT msgnr text FROM t100 INTO TABLE lt PACKAGE SIZE 10 ORDER BY msgnr.
+  LOOP AT lt INTO ls.
+    WRITE / |{ ls-nr } { ls-tx }|.
+  ENDLOOP.
+ENDSELECT.`,
+      expected: "000 hello world\n123 blah"},
+  ]) {
+    it("SELECT loop, list of columns: " + name, async () => {
+      const files = [
+        {filename: "zfoobar.prog.abap", contents: code},
+        {filename: "t100.tabl.xml", contents: tabl_t100xml},
+        {filename: "zag_unit_test.msag.xml", contents: msag_zag_unit_test}];
+      await runAllDatabases(abap, files, () => {
+        expect(abap.console.get()).to.equal(expected);
+      });
+    });
+  }
+
   it("SELECT loop, one table, subquery in WHERE", async () => {
     const code = `
 DATA: BEGIN OF ls_o,
