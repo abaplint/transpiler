@@ -33,10 +33,18 @@ export class OpenCursorTranspiler implements IStatementTranspiler {
 
     const orderBy = selectExpression?.findDirectExpression(abaplint.Expressions.SQLOrderBy);
     if (orderBy) {
-      select += "ORDER BY " + new SQLOrderByTranspiler().transpile(orderBy, traversal).getCode();
+      select += new SQLOrderByTranspiler().transpile(orderBy, traversal).getCode();
     }
 
     const options: string[] = [];
+    if (orderBy?.concatTokens().toUpperCase() === "ORDER BY PRIMARY KEY") {
+      const from = selectExpression?.findAllExpressions(abaplint.Expressions.SQLFromSource) || [];
+      const table = from.length === 1 ? traversal.findTable(from[0].concatTokens()) : undefined;
+      const keys = table?.listKeys(traversal.reg).map(k => k.toLowerCase()) || [];
+      if (keys.length > 0) {
+        options.push(`"primaryKey": ${JSON.stringify(keys)}`);
+      }
+    }
     const connection = node.findDirectExpression(abaplint.Expressions.DatabaseConnection);
     if (connection) {
       const con = findConnection(connection, traversal);
