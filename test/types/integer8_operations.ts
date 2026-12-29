@@ -163,6 +163,22 @@ lv_r = ''.
 ASSERT lv_r = 0.`);
   });
 
+  it("from decimal text: rounds half away from zero without losing integer digits", async () => {
+    await run(`
+DATA lv_r TYPE int8.
+DATA lv_c TYPE c LENGTH 10 VALUE '2.5'.
+lv_r = lv_c.
+ASSERT lv_r = 3.
+lv_r = '-2.5'.
+ASSERT lv_r = -3.
+lv_r = '7.49'.
+ASSERT lv_r = 7.
+lv_r = '0.5-'.
+ASSERT lv_r = -1.
+lv_r = '9007199254740992.5'.
+ASSERT |{ lv_r }| = \`9007199254740993\`.`);
+  });
+
   it("to c with the sign last, string, p, decfloat34 and f above 2^53", async () => {
     await run(`
 DATA lv_a TYPE int8.
