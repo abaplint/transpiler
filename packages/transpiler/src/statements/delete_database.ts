@@ -21,6 +21,12 @@ export class DeleteDatabaseTranspiler implements IStatementTranspiler {
       options.push(`"table": ` + ttab.getCode());
     }
 
+    // DELETE dbtab FROM @wa, while DELETE FROM dbtab has the table after FROM
+    const from = node.findExpressionAfterToken("FROM");
+    if (from && from.get() instanceof abaplint.Expressions.SQLSourceSimple) {
+      options.push(`"from": ` + traversal.traverseWithTableContext(dbtab.concatTokens(), from).getCode());
+    }
+
     const w = node.findExpressionAfterToken("WHERE");
     if (w && w.get() instanceof abaplint.Expressions.SQLCond) {
       const ttab = traversal.traverse(w);
