@@ -1099,4 +1099,30 @@ WRITE 'sdf'.`;
     expect(depth).to.equal(0);
   });
 
+  it("unsupported conditions, runtime error when evaluated", async () => {
+    const abap = `
+DATA name TYPE string.
+DATA foo TYPE i.
+SELECT-OPTIONS s_dyn FOR (name).
+IF s_dyn.
+  WRITE 'a'.
+ELSEIF NOT s_dyn AND foo = 2.
+  WRITE 'b'.
+ENDIF.
+IF foo IN (1, 2).
+  WRITE 'c'.
+ENDIF.
+WRITE 'after'.`;
+    const js = await runSingle(abap, {ignoreSyntaxCheck: true});
+    expect(js).to.not.include("CompareTodo");
+    expect(js).to.include(`if ((() => { throw new Error("Condition \\"s_dyn\\", not supported, transpiler"); })()) {`);
+    expect(js).to.include(`throw new Error("Condition \\"NOT s_dyn\\", not supported, transpiler");`);
+    expect(js).to.include(`throw new Error("Condition \\"foo IN (1, 2)\\", not supported, transpiler");`);
+    // the rest of the program is transpiled
+    expect(js).to.include("'after'");
+    // throws a SyntaxError if it is not valid javascript
+    const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor;
+    expect(() => new AsyncFunction("abap", js)).to.not.throw();
+  });
+
 });

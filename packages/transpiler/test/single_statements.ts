@@ -398,6 +398,8 @@ await abap.Classes['KERNEL_AUTHORITY_CHECK'].call({object: obj,user: usr,fields:
     {abap: `MODIFY (mv_table) FROM TABLE <fs>.`,
       js: `await abap.statements.modifyDatabase(mv_table.get().trimEnd().toLowerCase(), {"table": fs_fs_});`},
 
+    {abap: "DELETE zqueue FROM @ls_queue.",
+      js: `await abap.statements.deleteDatabase("zqueue", {"from": ls_queue});`, skip: false},
     {abap: `DELETE zqueue FROM TABLE lt_queue.`,
       js: `await abap.statements.deleteDatabase("zqueue", {"table": lt_queue});`},
 

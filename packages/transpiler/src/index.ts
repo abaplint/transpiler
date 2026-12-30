@@ -200,8 +200,20 @@ export class Transpiler {
         i.getMessage() + ", " +
         i.getFilename() + ":" +
         i.getStart().getRow());
-      throw new Error(messages.join("\n"));
+      throw new TranspilerValidationError(messages.join("\n"), issues);
     }
   }
 
+}
+
+/** Thrown by Transpiler.run() when the registry does not validate. The message
+ * is every issue formatted as "key, text, filename:row", one per line; the
+ * issues themselves are kept so a host can show them without parsing the text. */
+export class TranspilerValidationError extends Error {
+  public readonly issues: readonly abaplint.Issue[];
+
+  public constructor(message: string, issues: readonly abaplint.Issue[]) {
+    super(message);
+    this.issues = issues;
+  }
 }

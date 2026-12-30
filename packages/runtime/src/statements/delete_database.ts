@@ -52,6 +52,10 @@ export async function deleteDatabase(table: string | ICharacter, options: IDelet
       const str = `"${k.toLowerCase()}"` + " = " + toValue(structure[k]);
       where.push(str);
     }
+    if (where.length === 0) {
+      // without a condition every row of the table would be deleted
+      throw new Error("deleteDatabase, no key field in the work area");
+    }
     where = where.join(" AND ");
 
     const db = context.defaultDB();
