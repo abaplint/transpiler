@@ -28,26 +28,6 @@ export {OutputLayout, OutputFolders, importPath, DDIC_MODULE} from "./output_lay
 export {config, ITranspilerOptions, IFile, IProgress, IOutputFile, IOutput,
   UnknownTypesEnum, Chunk, DatabaseSetupResult};
 
-const validationIssues = new WeakMap<Error, readonly abaplint.Issue[]>();
-
-/** Thrown by Transpiler.run() when the registry does not validate. The message
- * is every issue formatted as "key, text, filename:row", one per line; the
- * issues themselves are kept so a host can show them without parsing the text. */
-export class TranspilerValidationError extends Error {
-  public get issues(): readonly abaplint.Issue[] {
-    return validationIssues.get(this)!;
-  }
-
-  public constructor(issues: readonly abaplint.Issue[]) {
-    const messages = issues.map(i => i.getKey() + ", " +
-      i.getMessage() + ", " +
-      i.getFilename() + ":" +
-      i.getStart().getRow());
-    super(messages.join("\n"));
-    validationIssues.set(this, issues);
-  }
-}
-
 export class Transpiler {
   private readonly options: ITranspilerOptions | undefined;
 
@@ -216,8 +196,28 @@ export class Transpiler {
   protected validate(reg: abaplint.IRegistry): void {
     const issues = new Validation(this.options).run(reg);
     if (issues.length > 0) {
-      throw new TranspilerValidationError(issues);
+      const messages = issues.map(i => i.getKey() + ", " +
+        i.getMessage() + ", " +
+        i.getFilename() + ":" +
+        i.getStart().getRow());
+      throw new TranspilerValidationError(messages.join("\n"), issues);
     }
   }
 
+}
+
+const validationIssues = new WeakMap<Error, readonly abaplint.Issue[]>();
+
+/** Thrown by Transpiler.run() when the registry does not validate. The message
+ * is every issue formatted as "key, text, filename:row", one per line; the
+ * issues themselves are kept so a host can show them without parsing the text. */
+export class TranspilerValidationError extends Error {
+  public get issues(): readonly abaplint.Issue[] {
+    return validationIssues.get(this)!;
+  }
+
+  public constructor(message: string, issues: readonly abaplint.Issue[]) {
+    super(message);
+    validationIssues.set(this, issues);
+  }
 }
