@@ -5,6 +5,7 @@ import * as abaplint from "@abaplint/core";
 import {IFile} from "@abaplint/transpiler";
 import {ITranspilerConfig} from "./types";
 import {FileOperations} from "./file_operations";
+import {compileExcludeFilter} from "./exclude_filter";
 import {cloneRepository, resolveHead} from "./git_clone";
 import {resolveLibFolder} from "./lib_folder";
 
@@ -74,11 +75,11 @@ export async function loadLibraries(config: ITranspilerConfig): Promise<LoadedLi
       }
       const patterns = typeof lib.files === "string" && lib.files !== "" ? [lib.files]
         : Array.isArray(lib.files) ? lib.files : ["/src/**"];
-      const excludeFilters = (lib.exclude_filter ?? []).map(pattern => new RegExp(pattern, "i"));
+      const isExcluded = compileExcludeFilter(lib.exclude_filter);
       const filesToRead = new Set<string>();
       for (const pattern of patterns) {
         for (const filename of FileOperations.globSync(dir + pattern)) {
-          if (filename.endsWith(".clas.testclasses.abap") || excludeFilters.some(filter => filter.test(filename))) {
+          if (filename.endsWith(".clas.testclasses.abap") || isExcluded(filename)) {
             continue;
           }
           filesToRead.add(filename);
