@@ -31,6 +31,8 @@ export interface SelectRuntimeOptions {
   corresponding?: boolean,
   /** INTO TABLE whose row components take the columns left to right, not by name: the buffer of a SELECT loop INTO (list) */
   positional?: boolean,
+  /** positional: the number of columns in the select list, the row can have more components, these are left untouched */
+  columns?: number,
 }
 
 export type DatabaseValue = number | string | Uint8Array | null;

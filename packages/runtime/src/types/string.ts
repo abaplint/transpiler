@@ -47,6 +47,11 @@ export class String implements ICharacter {
     return this.enumValues?.[Number(this.value)];
   }
 
+  /** the value as text: that of an enumerated type is the name of its constant */
+  public getText(): string {
+    return this.getEnumName() ?? this.value;
+  }
+
   public set(value: ICharacter | string | number | FieldSymbol): String {
     if (value instanceof FieldSymbol) {
       if (value.getPointer() === undefined) {
@@ -58,6 +63,9 @@ export class String implements ICharacter {
     } else if (typeof value === "number") {
       // an enum value is the position of its constant, the first one is the initial value
       this.value = this.enumValues !== undefined && value === 0 ? "" : value.toString();
+    } else if (value instanceof String) {
+      // an enumerated value becomes the name of its constant, in a variable of its type it stays the value
+      this.value = this.enumValues === undefined ? value.getText() : value.get();
     } else if (value instanceof Character) {
       // replace trailing blanks if the source is a Character string
       this.value = value.getTrimEnd();

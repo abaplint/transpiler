@@ -1,5 +1,5 @@
 import {Context} from "../context";
-import {Float, Packed, Structure} from "../types";
+import {Float, Packed, String, Structure} from "../types";
 import {FieldSymbol} from "../types/field_symbol";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
@@ -74,6 +74,10 @@ export class WriteStatement {
           result = source.toFixed(source.getDecimals()).replace(".", ",");
         }
         right = true;
+      } else if (source instanceof String || (source instanceof FieldSymbol && source.getPointer() instanceof String)) {
+        // an enumerated value is written as the name of its constant
+        const text: String = source instanceof FieldSymbol ? source.getPointer() : source;
+        result = text.getText();
       } else {
         result = source.get().toString();
       }
