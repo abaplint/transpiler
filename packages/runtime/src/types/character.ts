@@ -2,6 +2,7 @@ import {parse} from "../operators/_parse";
 import {throwError} from "../throw_error";
 import {FieldSymbol} from "./field_symbol";
 import {Hex} from "./hex";
+import {String} from "./string";
 import {Structure} from "./structure";
 import {AbstractTypeData} from "./_abstract_type_data";
 import {ICharacter} from "./_character";
@@ -65,6 +66,9 @@ export class Character implements ICharacter {
     } else if (value instanceof Structure) {
       this.set(value.getCharacter());
       return this;
+    } else if (value instanceof String) {
+      // an enumerated value becomes the name of its constant
+      this.value = value.getText();
     } else if (value instanceof Integer) {
       const int = value.get();
       this.value = this.integerText(Math.abs(int) + "", int < 0);
