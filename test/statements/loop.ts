@@ -1999,6 +1999,46 @@ WRITE / sy-subrc.`;
     expect(abap.console.get()).to.equal("200\n0");
   });
 
+  it("LOOP FROM and TO, int8", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
+DATA row TYPE i.
+DATA from TYPE int8 VALUE 2.
+DATA to TYPE int8 VALUE 4.
+FIELD-SYMBOLS <to> TYPE int8.
+DO 6 TIMES.
+  APPEND sy-index TO tab.
+ENDDO.
+LOOP AT tab INTO row FROM from TO to.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+LOOP AT tab INTO row FROM from.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+ASSIGN to TO <to>.
+LOOP AT tab INTO row TO <to>.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+to = 3000000000.
+LOOP AT tab INTO row FROM from TO to WHERE table_line > 4.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+from = -1.
+to = 3.
+LOOP AT tab INTO row FROM from TO to.
+  to = 2.
+  WRITE row.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("234\n23456\n1234\n56\n12");
+  });
+
   it("LOOP USING KEY of a sorted secondary key, FROM and TO are row numbers of its index", async () => {
     const code = `
 TYPES: BEGIN OF ty_row,
