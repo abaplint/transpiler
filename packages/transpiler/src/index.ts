@@ -28,11 +28,15 @@ export {OutputLayout, OutputFolders, importPath, DDIC_MODULE} from "./output_lay
 export {config, ITranspilerOptions, IFile, IProgress, IOutputFile, IOutput,
   UnknownTypesEnum, Chunk, DatabaseSetupResult};
 
+const validationIssues = new WeakMap<Error, readonly abaplint.Issue[]>();
+
 /** Thrown by Transpiler.run() when the registry does not validate. The message
  * is every issue formatted as "key, text, filename:row", one per line; the
  * issues themselves are kept so a host can show them without parsing the text. */
 export class TranspilerValidationError extends Error {
-  public readonly issues: readonly abaplint.Issue[];
+  public get issues(): readonly abaplint.Issue[] {
+    return validationIssues.get(this)!;
+  }
 
   public constructor(issues: readonly abaplint.Issue[]) {
     const messages = issues.map(i => i.getKey() + ", " +
@@ -40,8 +44,7 @@ export class TranspilerValidationError extends Error {
       i.getFilename() + ":" +
       i.getStart().getRow());
     super(messages.join("\n"));
-    this.name = "TranspilerValidationError";
-    this.issues = issues;
+    validationIssues.set(this, issues);
   }
 }
 

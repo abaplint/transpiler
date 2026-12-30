@@ -65,6 +65,6 @@ globalThis.abap = new runtime.ABAP();`});
 run().then(() => {
   process.exit();
 }).catch((err) => {
-  console.log(err instanceof Error ? err.stack ?? err.message : err);
+  console.log(err);
   process.exit(1);
 });
