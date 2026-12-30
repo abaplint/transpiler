@@ -206,18 +206,14 @@ export class Transpiler {
 
 }
 
-const validationIssues = new WeakMap<Error, readonly abaplint.Issue[]>();
-
 /** Thrown by Transpiler.run() when the registry does not validate. The message
  * is every issue formatted as "key, text, filename:row", one per line; the
  * issues themselves are kept so a host can show them without parsing the text. */
 export class TranspilerValidationError extends Error {
-  public get issues(): readonly abaplint.Issue[] {
-    return validationIssues.get(this)!;
-  }
+  public readonly issues: readonly abaplint.Issue[];
 
   public constructor(message: string, issues: readonly abaplint.Issue[]) {
     super(message);
-    validationIssues.set(this, issues);
+    this.issues = issues;
   }
 }

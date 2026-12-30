@@ -65,6 +65,10 @@ globalThis.abap = new runtime.ABAP();`});
 run().then(() => {
   process.exit();
 }).catch((err) => {
-  console.log(err);
+  if (err instanceof Transpiler.TranspilerValidationError) {
+    console.log(err.stack ?? `${err.name}: ${err.message}`);
+  } else {
+    console.log(err);
+  }
   process.exit(1);
 });
