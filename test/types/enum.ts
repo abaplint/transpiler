@@ -328,4 +328,59 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("initial is pending\n2\n1");
   });
 
+  describe("an enumerated value converted to text is the name of its constant", () => {
+    const declare = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES:
+      BEGIN OF ENUM ty_size,
+        small,
+        large,
+      END OF ENUM ty_size.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA size TYPE lcl=>ty_size.
+  DATA other TYPE lcl=>ty_size.
+  DATA text TYPE string.
+  DATA char TYPE c LENGTH 10.
+  DATA short TYPE c LENGTH 3.
+  FIELD-SYMBOLS <size> TYPE lcl=>ty_size.
+`;
+
+    for (const {name, code, expected} of [
+      {name: "assignment to a string",
+        code: `text = size. WRITE / text. size = lcl=>large. text = size. WRITE / text.`,
+        expected: "SMALL\nLARGE"},
+      {name: "assignment to a character field, cut to its length",
+        code: `size = lcl=>large. char = size. WRITE / |{ char }|. short = size. WRITE / short.`,
+        expected: "LARGE\nLAR"},
+      {name: "CONV",
+        code: `size = lcl=>large. text = CONV string( size ). WRITE / text.`,
+        expected: "LARGE"},
+      {name: "&&",
+        code: `size = lcl=>large. text = 'a-' && size && '-b'. WRITE / text.`,
+        expected: "a-LARGE-b"},
+      {name: "WRITE and WRITE TO",
+        code: `WRITE / size. size = lcl=>large. WRITE / size. WRITE size TO char. WRITE / |{ char }|.`,
+        expected: "SMALL\nLARGE\nLARGE"},
+      {name: "field symbol",
+        code: `size = lcl=>large. ASSIGN size TO <size>. text = <size>. WRITE / text. WRITE / <size>. text = |a| && <size>. WRITE / text.`,
+        expected: "LARGE\nLARGE\naLARGE"},
+      {name: "not in a variable of the enumerated type",
+        code: `size = lcl=>large. other = size. IF other = lcl=>large. WRITE / 'same'. ENDIF. WRITE / |{ other }|.`,
+        expected: "same\nLARGE"},
+    ]) {
+      it(name, async () => {
+        const js = await run(declare + code);
+        const f = new AsyncFunction("abap", js);
+        await f(abap);
+        expect(abap.console.get()).to.equal(expected);
+      });
+    }
+  });
+
 });

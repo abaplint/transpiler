@@ -223,6 +223,20 @@ export class Traversal {
     return this.file;
   }
 
+  /** a traversal of another file of the current object, or of an include program expanded into it,
+   * undefined if the file is not part of the object */
+  public forFile(filename: string): Traversal | undefined {
+    if (filename === this.getFilename()) {
+      return this;
+    } else if (this.isCurrentObjectFile(filename) === false) {
+      return undefined;
+    }
+    const obj = this.findObjectForFilename(filename);
+    const file = obj instanceof abaplint.ABAPObject ? obj.getABAPFileByName(filename) : undefined;
+    return file === undefined ? undefined
+      : new Traversal(this.spaghetti, file, this.obj, this.reg, this.options, this.typeFactories);
+  }
+
   public getSpaghetti(): abaplint.ISpaghettiScope {
     return this.spaghetti;
   }

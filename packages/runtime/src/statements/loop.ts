@@ -148,7 +148,8 @@ export async function* loop(table: Table | HashedTable | FieldSymbol | undefined
     array = table.getSecondaryIndex(usingKey);
 
     const {from, to} = determineFromTo(array, options?.topEquals, table.getKeyByName(usingKey)!);
-    loopFrom = Math.max(loopFrom, from) - 1;
+    // loopFrom is a javascript index, from is a row number
+    loopFrom = Math.max(loopFrom, from - 1);
     loopTo = Math.min(loopTo, to);
   } else {
     array = table.array();

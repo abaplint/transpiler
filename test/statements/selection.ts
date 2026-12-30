@@ -11,6 +11,20 @@ async function run(contents: string) {
   return abap.console.get();
 }
 
+function progXml(name: string, subc: "1" | "I") {
+  return `<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_PROG" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <PROGDIR>
+    <NAME>${name.toUpperCase()}</NAME>
+    <SUBC>${subc}</SUBC>
+   </PROGDIR>
+  </asx:values>
+ </asx:abap>
+</abapGit>`;
+}
+
 // expectations measured on a 7.5x system: the report ran as a background job
 // step, so no selection screen was shown and only the defaults applied
 describe("Running statements - PARAMETERS and SELECT-OPTIONS", () => {
@@ -150,6 +164,181 @@ describe("Running statements - PARAMETERS and SELECT-OPTIONS", () => {
       message = e.message;
     }
     expect(message).to.contain("not supported");
+  });
+
+  // the short form, "s_carr" is "gv_carr IN s_carr"
+  const CARR = `
+    DATA gv_carr TYPE c LENGTH 3.
+    SELECT-OPTIONS s_carr FOR gv_carr DEFAULT 'LH'.`;
+
+  it("SELECT-OPTIONS as a condition, matching and non-matching value", async () => {
+    const code = CARR + `
+    gv_carr = 'LH'.
+    IF s_carr.
+      WRITE / 'match'.
+    ENDIF.
+    gv_carr = 'AA'.
+    IF s_carr.
+      WRITE / 'wrong'.
+    ELSE.
+      WRITE / 'no match'.
+    ENDIF.`;
+    expect(await run(code)).to.equal("match\nno match");
+  });
+
+  it("SELECT-OPTIONS as a condition, NOT", async () => {
+    const code = CARR + `
+    gv_carr = 'LH'.
+    IF NOT s_carr.
+      WRITE / 'wrong'.
+    ENDIF.
+    gv_carr = 'AA'.
+    IF NOT s_carr.
+      WRITE / 'not'.
+    ENDIF.`;
+    expect(await run(code)).to.equal("not");
+  });
+
+  it("SELECT-OPTIONS as a condition, everything matches an empty selection table", async () => {
+    const code = `
+    DATA gv_carr TYPE c LENGTH 3.
+    SELECT-OPTIONS s_carr FOR gv_carr.
+    gv_carr = 'AA'.
+    IF s_carr.
+      WRITE / 'match'.
+    ENDIF.
+    IF NOT s_carr.
+      WRITE / 'wrong'.
+    ENDIF.`;
+    expect(await run(code)).to.equal("match");
+  });
+
+  it("SELECT-OPTIONS as a condition, CHECK in a LOOP continues with the next row", async () => {
+    const code = CARR + `
+    DATA gt_carr LIKE STANDARD TABLE OF gv_carr WITH DEFAULT KEY.
+    APPEND 'AA' TO gt_carr.
+    APPEND 'LH' TO gt_carr.
+    APPEND 'UA' TO gt_carr.
+    LOOP AT gt_carr INTO gv_carr.
+      CHECK s_carr.
+      WRITE / |{ gv_carr }|.
+    ENDLOOP.
+    WRITE / 'end'.`;
+    expect(await run(code)).to.equal("LH\nend");
+  });
+
+  it("SELECT-OPTIONS as a condition, CHECK in a FORM leaves the FORM", async () => {
+    const code = CARR + `
+    START-OF-SELECTION.
+      gv_carr = 'AA'.
+      PERFORM show.
+      gv_carr = 'LH'.
+      PERFORM show.
+      WRITE / 'end'.
+    FORM show.
+      CHECK s_carr.
+      WRITE / |{ gv_carr }|.
+    ENDFORM.`;
+    expect(await run(code)).to.equal("LH\nend");
+  });
+
+  it("SELECT-OPTIONS as a condition, FOR a structure component", async () => {
+    const code = `
+    DATA: BEGIN OF gs_flight,
+            carrid TYPE c LENGTH 3,
+          END OF gs_flight.
+    SELECT-OPTIONS s_carr FOR gs_flight-carrid DEFAULT 'LH'.
+    gs_flight-carrid = 'LH'.
+    WRITE / boolc( s_carr ).
+    IF s_carr.
+      WRITE / 'match'.
+    ENDIF.
+    gs_flight-carrid = 'AA'.
+    IF NOT s_carr.
+      WRITE / 'no match'.
+    ENDIF.`;
+    expect(await run(code)).to.equal("X\nmatch\nno match");
+  });
+
+  it("SELECT-OPTIONS as a condition, two combined with AND", async () => {
+    const code = CARR + `
+    DATA gv_conn TYPE n LENGTH 4.
+    SELECT-OPTIONS s_conn FOR gv_conn DEFAULT '0400'.
+    gv_carr = 'LH'.
+    gv_conn = '0400'.
+    IF s_carr AND s_conn.
+      WRITE / 'both'.
+    ENDIF.
+    gv_conn = '0401'.
+    IF s_carr AND s_conn.
+      WRITE / 'wrong'.
+    ENDIF.
+    gv_carr = 'AA'.
+    gv_conn = '0400'.
+    IF s_carr AND s_conn.
+      WRITE / 'wrong'.
+    ENDIF.`;
+    expect(await run(code)).to.equal("both");
+  });
+
+  it("SELECT-OPTIONS as a condition, names that are javascript keywords", async () => {
+    const code = `
+    DATA class TYPE c LENGTH 3.
+    SELECT-OPTIONS new FOR class DEFAULT 'LH'.
+    class = 'AA'.
+    IF NOT new.
+      WRITE / 'no match'.
+    ENDIF.`;
+    expect(await run(code)).to.equal("no match");
+  });
+
+  it("SELECT-OPTIONS in an include, conditions in the main program and in a FORM of another include", async () => {
+    const js = await runFiles(abap, [
+      {filename: "zfoobar.prog.abap", contents: `REPORT zfoobar.
+INCLUDE zfoobar_top.
+START-OF-SELECTION.
+  gs_flight-carrid = 'AA'.
+  IF NOT s_carr.
+    WRITE / 'main'.
+  ENDIF.
+  PERFORM show.
+  gs_flight-carrid = 'LH'.
+  PERFORM show.
+INCLUDE zfoobar_f01.`},
+      {filename: "zfoobar.prog.xml", contents: progXml("zfoobar", "1")},
+      {filename: "zfoobar_top.prog.abap", contents: `DATA: BEGIN OF gs_flight,
+        carrid TYPE c LENGTH 3,
+      END OF gs_flight.
+SELECT-OPTIONS s_carr FOR gs_flight-carrid DEFAULT 'LH'.`},
+      {filename: "zfoobar_top.prog.xml", contents: progXml("zfoobar_top", "I")},
+      {filename: "zfoobar_f01.prog.abap", contents: `FORM show.
+  CHECK s_carr.
+  WRITE / |{ gs_flight-carrid }|.
+ENDFORM.`},
+      {filename: "zfoobar_f01.prog.xml", contents: progXml("zfoobar_f01", "I")},
+    ]);
+    await new AsyncFunction("abap", js)(abap);
+    expect(abap.console.get()).to.equal("main\nLH");
+  });
+
+  it("SELECT-OPTIONS as a condition, FOR field hidden by a local variable, fails instead of using the local", async () => {
+    const code = CARR + `
+    START-OF-SELECTION.
+      PERFORM show.
+    FORM show.
+      DATA gv_carr TYPE c LENGTH 3.
+      WRITE / 'before'.
+      CHECK s_carr.
+      WRITE / 'wrong'.
+    ENDFORM.`;
+    let message = "";
+    try {
+      await run(code);
+    } catch (e: any) {
+      message = e.message;
+    }
+    expect(message).to.equal(`Condition "s_carr", not supported, transpiler`);
+    expect(abap.console.get()).to.equal("before");
   });
 
 });

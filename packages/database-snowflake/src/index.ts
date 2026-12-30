@@ -210,15 +210,7 @@ export class SnowflakeDatabaseClient implements DB.DatabaseClient {
     if (options.forUpdate === true) {
       throw new Error("SELECT SINGLE FOR UPDATE, not supported by snowflake, the row lock is not taken");
     }
-    options.select = options.select.replace(/ UP TO (\d+) ROWS(.*)/i, "$2 LIMIT $1");
-    if (options.primaryKey) {
-      options.select = options.select.replace(/ ORDER BY PRIMARY KEY/i, " ORDER BY " + options.primaryKey.map(e => `"${e}"`).join(", "));
-    } else {
-      options.select = options.select.replace(/ ORDER BY PRIMARY KEY/i, "");
-    }
-    options.select = options.select.replace(/ ASCENDING/ig, " ASC");
-    options.select = options.select.replace(/ DESCENDING/ig, " DESC");
-    options.select = options.select.replace(/~/g, ".");
+    options.select = this.rewrite(options);
 
     if (this.trace === true) {
       console.log(options.select);
@@ -241,10 +233,25 @@ export class SnowflakeDatabaseClient implements DB.DatabaseClient {
     return {rows: rows as any};
   }
 
+  /** ABAP SQL as the runtime emits it, into what the database takes */
+  private rewrite(options: DB.SelectDatabaseOptions): string {
+    let select = options.select;
+    select = select.replace(/ UP TO (\d+) ROWS(.*)/i, "$2 LIMIT $1");
+    if (options.primaryKey) {
+      select = select.replace(/ ORDER BY PRIMARY KEY/i, " ORDER BY " + options.primaryKey.map(e => `"${e}"`).join(", "));
+    } else {
+      select = select.replace(/ ORDER BY PRIMARY KEY/i, "");
+    }
+    select = select.replace(/ ASCENDING/ig, " ASC");
+    select = select.replace(/ DESCENDING/ig, " DESC");
+    select = select.replace(/~/g, ".");
+    return select;
+  }
+
   public async openCursor(options: DB.SelectDatabaseOptions): Promise<DB.DatabaseCursorCallbacks> {
     const outer = this;
     const counter = {counter: 0};
-    const select = options.select.replace(/ UP TO (\d+) ROWS(.*)/i, "$2 LIMIT $1");
+    const select = this.rewrite(options);
 
     return new Promise((resolve, reject) => {
       this.connection.execute({
