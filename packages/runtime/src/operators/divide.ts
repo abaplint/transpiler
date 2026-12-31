@@ -5,7 +5,7 @@ import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {parseOperand} from "./_parse";
 import {asFloat, int8Value, int8ZeroDivisor, isFloatWithInteger8} from "./_float_integer8";
-import {checkDivisor, decFloat34Result, isDecFloat34Operand, isPackedCalculation, packedResult, toDecimal} from "./_decfloat";
+import {checkDivisor, decFloat34Result, isDecFloat34Operand, isPackedCalculation, packedResult, toDecimal, textOperands} from "./_decfloat";
 import {divideDecimal} from "../types/_decimal";
 
 // todo, this will only work when the target value is an integer?
@@ -37,6 +37,11 @@ export function divide(left: INumeric | ICharacter | Integer8 | string | number,
       return zero;
     }
     return int8Result(l / r);
+  }
+
+  const text = textOperands(left, right);
+  if (text !== undefined) {
+    return packedResult(checkDivisor(text.left, text.right) ? divideDecimal(text.left, text.right) : text.right, 0);
   }
 
   const r = parseOperand(right);
