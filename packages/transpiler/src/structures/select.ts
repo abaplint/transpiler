@@ -34,7 +34,9 @@ export class SelectTranspiler implements IStructureTranspiler {
     const aliased = sources[0]?.findDirectExpression(abaplint.Expressions.SQLAsName) !== undefined;
     const table = sources[0]?.findDirectExpression(abaplint.Expressions.DatabaseTable)?.concatTokens().toUpperCase();
     const intoList = selectStatement.findFirstExpression(abaplint.Expressions.SQLIntoList);
+    const columns = this.countColumns(selectStatement);
     const loopOptions: string[] = [];
+    let byPosition = intoList !== undefined;
     let assign: string;
     if (intoList) {
       // INTO (a, b, c): the buffer row has one component per target, filled
@@ -46,26 +48,26 @@ export class SelectTranspiler implements IStructureTranspiler {
       loopOptions.push("positional: true");
       assign = targets.map((t, i) => `${t}.set(${loopName}.get().c${i});\n`).join("");
     } else {
-      if (aliased && sources.length === 1 && table !== undefined) {
-        // "tab AS a" is no DDIC name, the row type is that of the table
-        ret.appendString(`let ${targetName} = new abap.types.Table(abap.DDIC["${table}"].type());\n`);
-      } else if (aliased && sTarget !== undefined) {
+      if (sTarget !== undefined && (columns !== undefined || (aliased && (sources.length > 1 || table === undefined)))) {
+        // a list of columns, or a join that starts with "tab AS a": the rows of the result
+        // have not the type of the table, the buffer takes that of the target. Without
+        // CORRESPONDING it is filled left to right
         const intoTable = selectStatement.findFirstExpression(abaplint.Expressions.SQLIntoTable);
-        if (intoTable) {
-          // PACKAGE SIZE ... INTO TABLE over a join that starts with "tab AS a": the
-          // buffer holds rows of the target table's row type, filled as below
-          ret.appendString(`let ${targetName} = new abap.types.Table(${this.pointerOf(intoName)}.getRowType());\n`);
-          if (intoTable.findDirectTokenByText("CORRESPONDING") === undefined) {
-            loopOptions.push("positional: true");
-          }
-        } else {
-          // a join that starts with "tab AS a" has no row type to look up, the buffer
-          // takes the work area's; without CORRESPONDING it is filled left to right
-          ret.appendString(`let ${targetName} = new abap.types.Table(${this.cloneOf(intoName)});\n`);
-          if (concat.includes(" INTO CORRESPONDING FIELDS OF ") === false) {
-            loopOptions.push("positional: true");
+        const corresponding = intoTable
+          ? intoTable.findDirectTokenByText("CORRESPONDING") !== undefined
+          : concat.includes(" INTO CORRESPONDING FIELDS OF ");
+        ret.appendString(`let ${targetName} = new abap.types.Table(${
+          intoTable ? this.pointerOf(intoName) + ".getRowType()" : this.cloneOf(intoName)});\n`);
+        if (corresponding === false) {
+          byPosition = true;
+          loopOptions.push("positional: true");
+          if (columns !== undefined) {
+            loopOptions.push("columns: " + columns);
           }
         }
+      } else if (aliased && sources.length === 1 && table !== undefined) {
+        // "tab AS a" is no DDIC name, the row type is that of the table
+        ret.appendString(`let ${targetName} = new abap.types.Table(abap.DDIC["${table}"].type());\n`);
       } else {
         ret.appendString(`let ${targetName} = new abap.types.Table(abap.DDIC["${from}"].type());\n`);
       }
@@ -75,9 +77,9 @@ export class SelectTranspiler implements IStructureTranspiler {
         assign = `${intoName}.set(${loopName});\n`;
       }
     }
-    // INTO (a, b, c) is filled by position: two columns of one name get an alias
+    // filled by position: two columns of one name get an alias
     const selectHead = new SelectStatementTranspiler().transpile(selectStatement, traversal, targetName, loopOptions,
-                                                                 intoList !== undefined);
+                                                                 byPosition);
     ret.appendChunk(selectHead.ensureStartMapping(selectStatement, traversal));
 
     // todo: optimize, it should do real streaming?
@@ -116,6 +118,23 @@ abap.builtin.sy.get().subrc.set(0);\n`);
     ret.appendString("}\n");
 
     return ret;
+  }
+
+  // the number of columns the select list names, undefined when it does not tell: "*", "tab~*" or a dynamic list
+  private countColumns(node: abaplint.Nodes.StatementNode): number | undefined {
+    let list = node.findFirstExpression(abaplint.Expressions.SQLFieldList)
+      || node.findFirstExpression(abaplint.Expressions.SQLFieldListLoop);
+    // a list of one field can be nested in another list
+    for (let nested = list; nested !== undefined; nested = nested.findDirectExpression(abaplint.Expressions.SQLFieldList)) {
+      list = nested;
+    }
+    const fields = list?.getChildren().filter(c => c instanceof abaplint.Nodes.ExpressionNode
+      && !(c.get() instanceof abaplint.Expressions.SQLAsName)) || [];
+    if (fields.length === 0
+        || fields.some(f => f.get() instanceof abaplint.Expressions.Dynamic || f.concatTokens().endsWith("~*"))) {
+      return undefined;
+    }
+    return fields.length;
   }
 
   // a fresh value of the target's type, also when the target is a field symbol

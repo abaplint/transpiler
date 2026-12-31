@@ -7,7 +7,7 @@ export class SubtractTranspiler implements IStatementTranspiler {
 
   public transpile(node: abaplint.Nodes.StatementNode, traversal: Traversal): Chunk {
     const target = traversal.traverse(node.findDirectExpression(abaplint.Expressions.Target));
-    const source = traversal.traverse(node.findDirectExpression(abaplint.Expressions.Source));
+    const source = traversal.traverse(node.findDirectExpression(abaplint.Expressions.SimpleSource3));
 
     const ret = new Chunk();
     ret.appendChunk(target);

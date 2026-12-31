@@ -1999,4 +1999,80 @@ WRITE / sy-subrc.`;
     expect(abap.console.get()).to.equal("200\n0");
   });
 
+  it("LOOP FROM and TO, int8", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
+DATA row TYPE i.
+DATA from TYPE int8 VALUE 2.
+DATA to TYPE int8 VALUE 4.
+FIELD-SYMBOLS <to> TYPE int8.
+DO 6 TIMES.
+  APPEND sy-index TO tab.
+ENDDO.
+LOOP AT tab INTO row FROM from TO to.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+LOOP AT tab INTO row FROM from.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+ASSIGN to TO <to>.
+LOOP AT tab INTO row TO <to>.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+to = 3000000000.
+LOOP AT tab INTO row FROM from TO to WHERE table_line > 4.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+from = -1.
+to = 3.
+LOOP AT tab INTO row FROM from TO to.
+  to = 2.
+  WRITE row.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("234\n23456\n1234\n56\n12");
+  });
+
+  it("LOOP USING KEY of a sorted secondary key, FROM and TO are row numbers of its index", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         id   TYPE i,
+         sort TYPE i,
+       END OF ty_row.
+DATA tab TYPE STANDARD TABLE OF ty_row WITH DEFAULT KEY WITH NON-UNIQUE SORTED KEY by_sort COMPONENTS sort.
+DATA row TYPE ty_row.
+row-id = 1. row-sort = 30. APPEND row TO tab.
+row-id = 2. row-sort = 20. APPEND row TO tab.
+row-id = 3. row-sort = 10. APPEND row TO tab.
+LOOP AT tab INTO row USING KEY by_sort FROM 2.
+  WRITE: / row-sort, sy-tabix.
+ENDLOOP.
+WRITE / 'to'.
+LOOP AT tab INTO row USING KEY by_sort FROM 2 TO 2.
+  WRITE: / row-sort, sy-tabix.
+ENDLOOP.
+WRITE / 'first'.
+LOOP AT tab INTO row USING KEY by_sort FROM 0 TO 1.
+  WRITE: / row-sort, sy-tabix.
+ENDLOOP.
+WRITE / 'where'.
+LOOP AT tab INTO row USING KEY by_sort FROM 3 WHERE sort >= 20.
+  WRITE: / row-sort, sy-tabix.
+ENDLOOP.
+LOOP AT tab INTO row USING KEY by_sort FROM 4.
+  WRITE / 'not reached'.
+ENDLOOP.
+WRITE / sy-subrc.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("202\n303\nto\n202\nfirst\n101\nwhere\n303\n4");
+  });
+
 });
