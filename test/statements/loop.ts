@@ -1090,6 +1090,62 @@ ENDLOOP.`;
     expect(abap.console.getTrimmed()).to.equal("2");
   });
 
+  it("LOOP WHERE, a component whose name starts with NOT is not negated", async () => {
+    const code = `
+TYPES: BEGIN OF ty,
+         notif TYPE string,
+         noted TYPE REF TO object,
+       END OF ty.
+DATA tab TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA row TYPE ty.
+row-notif = '1'. APPEND row TO tab.
+row-notif = '2'. APPEND row TO tab.
+row-notif = ''. APPEND row TO tab.
+LOOP AT tab INTO row WHERE notif = '1'.
+  WRITE / row-notif.
+ENDLOOP.
+WRITE / 'initial'.
+LOOP AT tab INTO row WHERE notif IS INITIAL.
+  WRITE / sy-tabix.
+ENDLOOP.
+WRITE / 'bound'.
+LOOP AT tab INTO row WHERE noted IS BOUND.
+  WRITE / sy-tabix.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("1\ninitial\n3\nbound");
+  });
+
+  it("LOOP WHERE NOT, a component whose name starts with NOT", async () => {
+    const code = `
+TYPES: BEGIN OF ty,
+         notif TYPE string,
+         noted TYPE REF TO object,
+       END OF ty.
+DATA tab TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA row TYPE ty.
+row-notif = '1'. APPEND row TO tab.
+row-notif = '2'. APPEND row TO tab.
+row-notif = ''. APPEND row TO tab.
+LOOP AT tab INTO row WHERE NOT notif = '1'.
+  WRITE / sy-tabix.
+ENDLOOP.
+WRITE / 'initial'.
+LOOP AT tab INTO row WHERE NOT notif IS INITIAL.
+  WRITE / sy-tabix.
+ENDLOOP.
+WRITE / 'not initial'.
+LOOP AT tab INTO row WHERE notif IS NOT INITIAL.
+  WRITE / sy-tabix.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("2\n3\ninitial\n1\n2\nnot initial\n1\n2");
+  });
+
   it("LOOP dynamic WHERE NOT IN", async () => {
     const code = `
 TYPES: BEGIN OF ty,

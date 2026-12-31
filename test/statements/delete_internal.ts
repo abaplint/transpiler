@@ -530,6 +530,27 @@ WRITE sy-subrc.`;
     expect(abap.console.get()).to.equal("4");
   });
 
+  it("DELETE WHERE, a component whose name starts with NOT is not negated", async () => {
+    const code = `
+TYPES: BEGIN OF ty,
+         notif TYPE string,
+         noted TYPE REF TO object,
+       END OF ty.
+DATA tab TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA row TYPE ty.
+row-notif = '1'. APPEND row TO tab.
+row-notif = '2'. APPEND row TO tab.
+row-notif = ''. APPEND row TO tab.
+DELETE tab WHERE notif = '1'.
+LOOP AT tab INTO row.
+  WRITE / |[{ row-notif }]|.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("[2]\n[]");
+  });
+
   it("DELETE WHERE NOT IN", async () => {
     const code = `
 DATA tab TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
