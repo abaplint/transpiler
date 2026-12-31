@@ -1976,29 +1976,6 @@ WRITE / sy-subrc.`;
     expect(abap.console.get()).to.equal("200\n0\n200\n300\n4");
   });
 
-  it("LOOP WHERE, sorted table with a namespaced key component", async () => {
-    const code = `
-TYPES: BEGIN OF ty_row,
-         /foo/comp TYPE i,
-         plain     TYPE i,
-       END OF ty_row.
-DATA lt TYPE SORTED TABLE OF ty_row WITH UNIQUE KEY /foo/comp.
-DATA ls TYPE ty_row.
-DATA lv TYPE i VALUE 2.
-ls-/foo/comp = 3. ls-plain = 300. INSERT ls INTO TABLE lt.
-ls-/foo/comp = 1. ls-plain = 100. INSERT ls INTO TABLE lt.
-ls-/foo/comp = 2. ls-plain = 200. INSERT ls INTO TABLE lt.
-CLEAR ls.
-LOOP AT lt INTO ls WHERE /foo/comp = lv.
-  WRITE / ls-plain.
-ENDLOOP.
-WRITE / sy-subrc.`;
-    const js = await run(code);
-    const f = new AsyncFunction("abap", js);
-    await f(abap);
-    expect(abap.console.get()).to.equal("200\n0");
-  });
-
   async function runError(code: string): Promise<string> {
     const js = await run(code);
     const f = new AsyncFunction("abap", js);
@@ -2206,6 +2183,69 @@ START-OF-SELECTION.
     const f = new AsyncFunction("abap", js);
     await f(abap);
     expect(abap.console.get()).to.equal("caught\n7");
+  });
+
+  it("LOOP WHERE, sorted table with a namespaced key component", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         /foo/comp TYPE i,
+         plain     TYPE i,
+       END OF ty_row.
+DATA lt TYPE SORTED TABLE OF ty_row WITH UNIQUE KEY /foo/comp.
+DATA ls TYPE ty_row.
+DATA lv TYPE i VALUE 2.
+ls-/foo/comp = 3. ls-plain = 300. INSERT ls INTO TABLE lt.
+ls-/foo/comp = 1. ls-plain = 100. INSERT ls INTO TABLE lt.
+ls-/foo/comp = 2. ls-plain = 200. INSERT ls INTO TABLE lt.
+CLEAR ls.
+LOOP AT lt INTO ls WHERE /foo/comp = lv.
+  WRITE / ls-plain.
+ENDLOOP.
+WRITE / sy-subrc.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("200\n0");
+  });
+
+  it("LOOP FROM and TO, int8", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
+DATA row TYPE i.
+DATA from TYPE int8 VALUE 2.
+DATA to TYPE int8 VALUE 4.
+FIELD-SYMBOLS <to> TYPE int8.
+DO 6 TIMES.
+  APPEND sy-index TO tab.
+ENDDO.
+LOOP AT tab INTO row FROM from TO to.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+LOOP AT tab INTO row FROM from.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+ASSIGN to TO <to>.
+LOOP AT tab INTO row TO <to>.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+to = 3000000000.
+LOOP AT tab INTO row FROM from TO to WHERE table_line > 4.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+from = -1.
+to = 3.
+LOOP AT tab INTO row FROM from TO to.
+  to = 2.
+  WRITE row.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("234\n23456\n1234\n56\n12");
   });
 
   it("LOOP USING KEY of a sorted secondary key, FROM and TO are row numbers of its index", async () => {
