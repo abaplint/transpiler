@@ -123,4 +123,52 @@ ASSERT lv_bool = abap_false.`;
     await f(abap);
   });
 
+  it("pcre, anchors \\A and \\z", async () => {
+    const code = `
+    ASSERT contains( val = \`12\` pcre = \`\\A[0-9]+\\z\` ).
+    ASSERT NOT contains( val = \`a12\` pcre = \`\\A[0-9]+\` ).
+    ASSERT NOT contains( val = \`12a\` pcre = \`[0-9]+\\z\` ).
+    ASSERT NOT contains( val = |12\\n| pcre = \`[0-9]+\\z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, anchor \\Z takes one newline at the end", async () => {
+    const code = `
+    ASSERT contains( val = \`12\` pcre = \`[0-9]+\\Z\` ).
+    ASSERT contains( val = |12\\n| pcre = \`[0-9]+\\Z\` ).
+    ASSERT NOT contains( val = |12\\n\\n| pcre = \`[0-9]+\\Z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, escaped backslash before A", async () => {
+    const code = `
+    ASSERT contains( val = \`x\\A1\` pcre = \`\\\\A1\` ).
+    ASSERT NOT contains( val = \`1\` pcre = \`\\\\A1\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, anchor after an escaped backslash", async () => {
+    const code = `
+    ASSERT contains( val = \`x\\\` pcre = \`\\\\\\z\` ).
+    ASSERT NOT contains( val = \`\\x\` pcre = \`\\\\\\z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, anchors case insensitive", async () => {
+    const code = `
+    ASSERT contains( val = \`ABC\` pcre = \`\\Aabc\\z\` case = abap_false ).
+    ASSERT NOT contains( val = \`ABC\` pcre = \`\\Aabc\\z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });
