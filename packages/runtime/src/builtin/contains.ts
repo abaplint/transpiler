@@ -47,7 +47,7 @@ export function contains(input: ContainsInput) {
     ret = found !== null && found.length >= occ;
   } else if (input.pcre) {
     // PCRE syntax as find( ) and matches( ) read it, e.g. \p{Lu} needs the u flag
-    const pcre = ABAPRegExp.convertAnchors(input.pcre.get(), "\\n?");
+    const pcre = ABAPRegExp.convertAnchors(input.pcre.get());
     const found = val.match(ABAPRegExp.create(pcre, insensitive ? "gi" : "g"));
     ret = found !== null && found.length >= occ;
   } else if (input.sub) {

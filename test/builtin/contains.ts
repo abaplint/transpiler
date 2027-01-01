@@ -171,4 +171,16 @@ ASSERT lv_bool = abap_false.`;
     await f(abap);
   });
 
+  it("pcre, anchor \\Z takes a carriage return as newline", async () => {
+    const code = `
+    ASSERT contains( val = |12\\r| pcre = \`2\\Z\` ).
+    ASSERT contains( val = |12\\r\\n| pcre = \`2\\Z\` ).
+    ASSERT contains( val = |12\\r\\n| pcre = \`2\\r\\Z\` ).
+    ASSERT NOT contains( val = |12\\n\\r| pcre = \`2\\Z\` ).
+    ASSERT NOT contains( val = |12\\r\\n| pcre = \`2\\z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });

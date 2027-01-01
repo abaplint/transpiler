@@ -23,7 +23,7 @@ export function matches(input: {val: ICharacter | string, regex?: ICharacter | s
     }
     // possessive quantifiers and atomic groups are PCRE, JavaScript needs an emulation, no submatches are reported here
     reg = ABAPRegExp.emulatePossessive(reg);
-    reg = ABAPRegExp.convertAnchors(reg, "\\n?");
+    reg = ABAPRegExp.convertAnchors(reg);
   }
 
   // the whole text must match, also when the pattern has alternatives

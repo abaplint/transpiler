@@ -190,4 +190,13 @@ ENDIF.`;
     await f(abap);
   });
 
+  it("pcre, anchor \\Z does not consume carriage return and newline", async () => {
+    const code = `
+    ASSERT matches( val = |12\\r\\n| pcre = \`12\\Z\\r\\n\` ).
+    ASSERT NOT matches( val = |12\\r\\n| pcre = \`12\\Z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });

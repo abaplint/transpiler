@@ -87,9 +87,9 @@ export class ABAPRegExp {
     return ABAPRegExp.convertAnchors(ret, "\\n*");
   }
 
-  /** The buffer anchors \A, \z and \Z, trailing is what \Z skips before the end, in PCRE
-   * at most one newline */
-  public static convertAnchors(input: string, trailing: string): string {
+  /** The buffer anchors \A, \z and \Z, trailing is what \Z skips before the end, by default
+   * what PCRE takes in ABAP: at most one newline, which is \r\n, \r or \n */
+  public static convertAnchors(input: string, trailing = "(?:\\r\\n?|\\n)?"): string {
     // note that the "m" flag can be set, so ^ and $ cannot be used
     // https://help.sap.com/doc/abapdocu_750_index_htm/7.50/en-US/abenregex_search.htm
     return input.replace(/\\[\s\S]/g, (m) => {
