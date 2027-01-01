@@ -573,6 +573,274 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("1\n2");
   });
 
+  it("INDEX INTO, WHERE", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i WHERE ( v > 1 ) ( i ) ).
+ASSERT result = VALUE ty_numbers( ( 2 ) ( 3 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, LET", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i LET x = i IN ( x ) ).
+ASSERT result = VALUE ty_numbers( ( 1 ) ( 2 ) ( 3 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, LET and WHERE", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i WHERE ( v > 1 ) LET x = i IN ( x ) ).
+ASSERT result = VALUE ty_numbers( ( 2 ) ( 3 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, nested FOR", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = VALUE #( FOR outer IN rows INDEX INTO i WHERE ( v > 1 )
+  FOR inner IN rows INDEX INTO j WHERE ( k = 'B' ) ( i * 10 + j ) ).
+ASSERT result = VALUE ty_numbers( ( 21 ) ( 23 ) ( 31 ) ( 33 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, nested FOR with UNTIL", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i WHERE ( v > 1 )
+  FOR p = 1 UNTIL p > i ( i * 10 + p ) ).
+ASSERT result = VALUE ty_numbers( ( 21 ) ( 22 ) ( 31 ) ( 32 ) ( 33 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, field symbol", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = VALUE #( FOR <row> IN rows INDEX INTO i WHERE ( k = 'B' ) ( i ) ).
+ASSERT result = VALUE ty_numbers( ( 1 ) ( 3 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, sorted table", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE SORTED TABLE OF ty_row WITH NON-UNIQUE KEY k.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i WHERE ( k = 'B' ) ( i ) ).
+ASSERT result = VALUE ty_numbers( ( 2 ) ( 3 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, hashed table", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY v.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i ( i ) ).
+ASSERT result = VALUE ty_numbers( ( 0 ) ( 0 ) ( 0 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, USING KEY, sorted key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk COMPONENTS k
+  WITH UNIQUE HASHED KEY hk COMPONENTS v.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i USING KEY sk ( i * 10 + row-v ) ).
+ASSERT result = VALUE ty_numbers( ( 12 ) ( 21 ) ( 33 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, USING KEY, sorted key and WHERE", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk COMPONENTS k
+  WITH UNIQUE HASHED KEY hk COMPONENTS v.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i USING KEY sk WHERE ( k >= 'B' ) ( i * 10 + row-v ) ).
+ASSERT result = VALUE ty_numbers( ( 21 ) ( 33 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, USING KEY, hashed key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk COMPONENTS k
+  WITH UNIQUE HASHED KEY hk COMPONENTS v.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i USING KEY hk WHERE ( v = 2 ) ( i * 10 + row-v ) ).
+ASSERT result = VALUE ty_numbers( ( 2 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, USING KEY, name in a variable", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk COMPONENTS k
+  WITH UNIQUE HASHED KEY hk COMPONENTS v.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+DATA name TYPE string.
+name = 'SK'.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i USING KEY (name) ( i * 10 + row-v ) ).
+ASSERT result = VALUE ty_numbers( ( 12 ) ( 21 ) ( 33 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, USING KEY, name in a literal", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk COMPONENTS k
+  WITH UNIQUE HASHED KEY hk COMPONENTS v.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i USING KEY ('PRIMARY_KEY') ( i * 10 + row-v ) ).
+ASSERT result = VALUE ty_numbers( ( 11 ) ( 22 ) ( 33 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("FOR USING KEY without INDEX INTO", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk COMPONENTS k
+  WITH UNIQUE HASHED KEY hk COMPONENTS v.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+result = VALUE #( FOR row IN rows USING KEY sk ( row-v ) ).
+ASSERT result = VALUE ty_numbers( ( 2 ) ( 1 ) ( 3 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
   it("VALUE FOR assigns derived decfloat34 fields", async () => {
     const code = `
 CLASS lcl DEFINITION.
