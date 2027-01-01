@@ -3,6 +3,7 @@ import {Traversal} from "../traversal";
 import {FieldSymbolTranspiler} from "../statements";
 import {SourceFieldSymbolTranspiler} from "./source_field_symbol";
 import {UniqueIdentifier} from "../unique_identifier";
+import {GroupLoops} from "../group_loops";
 
 export interface ForGroupsDescriptor {
   /** declarations to emit before the loop, eg. inline field symbols */
@@ -88,15 +89,19 @@ export class ForGroupsTranspiler {
       + `const ${rawKey} = ${key}.get();\n`
       + `let ${entry} = ${groups}.get(${rawKey});\n`
       + `if (${entry} === undefined) {\n`
-      + `${entry} = {key: ${key}.clone(), members: []};\n`
+      + `${entry} = {key: ${key}.clone(), members: [], tabix: []};\n`
       + `${groups}.set(${rawKey}, ${entry});\n`
       + `}\n`
       + `${entry}.members.push(${row});\n`
+      + `${entry}.tabix.push(abap.builtin.sy.get().tabix.get());\n`
       + `}\n`
       + `for (const value of ${ordered}) {\n`
       + `yield value;\n`
       + `}\n`
       + `})()`;
+
+    // for FOR ... IN GROUP inside the loop
+    GroupLoops.push(groupNode.concatTokens().toLowerCase(), loopEntry);
 
     return {
       declarations,

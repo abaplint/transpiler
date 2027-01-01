@@ -8,6 +8,8 @@ import {FieldSymbolTranspiler} from "../statements";
 import {SourceFieldSymbolTranspiler} from "./source_field_symbol";
 import {LetTranspiler} from "./let";
 import {ForGroupsTranspiler} from "./for_groups";
+import {GroupLoops} from "../group_loops";
+import {UniqueIdentifier} from "../unique_identifier";
 
 export class ValueBodyTranspiler {
 
@@ -123,7 +125,6 @@ export class ValueBodyTranspiler {
     const chunk = new Chunk();
     const preLoopDecls: string[] = outerLetCode === undefined ? [] : [outerLetCode];
     const descriptors: LoopDescriptor[] = [];
-    let uniqueCounter = 1;
 
     for (const child of forNodes) {
       const loop = child.findDirectExpression(Expressions.InlineLoopDefinition);
@@ -162,7 +163,7 @@ export class ValueBodyTranspiler {
         let targetDeclare = "";
         let targetAction: string;
         const fs = loop.findDirectExpression(Expressions.TargetFieldSymbol);
-        const uniqueName = `unique${uniqueCounter++}`;
+        const uniqueName = UniqueIdentifier.get();
         if (fs) {
           targetDeclare = new FieldSymbolTranspiler().transpile(fs, traversal).getCode();
           const targetName = new SourceFieldSymbolTranspiler().transpile(fs, traversal).getCode();
@@ -185,7 +186,8 @@ export class ValueBodyTranspiler {
           preBodyStatements.push(targetAction);
         }
 
-        const source = traversal.traverse(loop.findDirectExpression(Expressions.Source)).getCode();
+        const groupEntry = GroupLoops.findForEntry(child);
+        const source = groupEntry ?? traversal.traverse(loop.findDirectExpression(Expressions.Source)).getCode();
 
         if (targetDeclare !== "") {
           preLoopDecls.push(targetDeclare);
@@ -193,7 +195,7 @@ export class ValueBodyTranspiler {
 
         const descriptor: LoopDescriptor = {
           beforeLoop: [],
-          open: `for await (const ${uniqueName} of abap.statements.loop(${source}${loopWhere})) {`,
+          open: `for await (const ${uniqueName} of abap.statements.${groupEntry ? "loopGroup" : "loop"}(${source}${loopWhere})) {`,
           preBody: preBodyStatements,
           postBody: [],
           close: "}",
@@ -203,10 +205,15 @@ export class ValueBodyTranspiler {
         const indexTarget = loopTokens.includes("INDEX INTO") ? loop.findExpressionAfterToken("INTO") : undefined;
         if (indexTarget && indexTarget instanceof Nodes.ExpressionNode) {
           const indexCode = traversal.traverse(indexTarget).getCode();
-          const counterName = `unique${uniqueCounter++}`;
-          descriptor.beforeLoop.push(`let ${counterName} = 1;`);
-          descriptor.preBody.push(`const ${indexCode} = new abap.types.Integer().set(${counterName});`);
-          descriptor.postBody.push(`${counterName}++;`);
+          if (groupEntry) {
+            // first, a LET can change sy-tabix
+            descriptor.preBody.unshift(`const ${indexCode} = new abap.types.Integer().set(abap.builtin.sy.get().tabix);`);
+          } else {
+            const counterName = UniqueIdentifier.get();
+            descriptor.beforeLoop.push(`let ${counterName} = 1;`);
+            descriptor.preBody.push(`const ${indexCode} = new abap.types.Integer().set(${counterName});`);
+            descriptor.postBody.push(`${counterName}++;`);
+          }
         }
 
         descriptors.push(descriptor);
