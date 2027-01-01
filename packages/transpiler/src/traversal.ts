@@ -1234,19 +1234,25 @@ this.CONSTRUCTING = undefined;\n`;
       type = type instanceof abaplint.BasicTypes.StructureType ? type.getComponentByName(name) : undefined;
       value = Object.entries(value ?? {}).find(([key]) => key.toUpperCase() === name)?.[1];
     }
-    value = Traversal.mapValues(value, type, identifier.getType());
+    if (type instanceof abaplint.BasicTypes.StructureType !== identifier.getType() instanceof abaplint.BasicTypes.StructureType) {
+      return undefined;
+    }
+    value = Traversal.fillValues(Traversal.flatValues(value, type), identifier.getType());
     return new abaplint.TypedIdentifier(identifier.getToken(), filename, identifier.getType(), identifier.getMeta(), value);
   }
 
-  /** the components are copied by position, the names can differ and the target can be shorter */
-  private static mapValues(value: any, from: abaplint.AbstractType | undefined, to: abaplint.AbstractType): any {
-    if (!(from instanceof abaplint.BasicTypes.StructureType) || !(to instanceof abaplint.BasicTypes.StructureType)) {
-      return from instanceof abaplint.BasicTypes.StructureType === to instanceof abaplint.BasicTypes.StructureType ? value : undefined;
-    }
-    const source = from.getComponents();
-    const target = to.getComponents();
-    return target.length > source.length ? undefined : Object.fromEntries(target.map((t, i) =>
-      [t.name, Traversal.mapValues(value?.[source[i].name], source[i].type, t.type)]));
+  /** the values of the elementary fields in order, a field without a value keeps its position.
+   *  The group of INCLUDE TYPE ... AS repeats the fields beside it, so it is skipped */
+  private static flatValues(value: any, type: abaplint.AbstractType | undefined): any[] {
+    return type instanceof abaplint.BasicTypes.StructureType
+      ? type.getComponents().filter(c => !c.asInclude).flatMap(c => Traversal.flatValues(value?.[c.name], c.type)) : [value];
+  }
+
+  /** assigns the values to the elementary fields in order, the nested structures can differ from the source */
+  private static fillValues(values: any[], type: abaplint.AbstractType): any {
+    return type instanceof abaplint.BasicTypes.StructureType
+      ? Object.fromEntries(type.getComponents().filter(c => !c.asInclude).map(c => [c.name, Traversal.fillValues(values, c.type)]))
+      : values.shift();
   }
 
   /** the names of the constants of an enumerated type declared in a class or interface, in the
