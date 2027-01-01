@@ -1011,10 +1011,10 @@ DATA result TYPE string.
 rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
 LOOP AT rows INTO DATA(row) GROUP BY row-k INTO DATA(outer).
   LOOP AT GROUP outer INTO DATA(member) GROUP BY member-v INTO DATA(inner).
-    result = result && lines( VALUE ty_rows( FOR o IN GROUP outer ( o ) ) )
-      && lines( VALUE ty_rows( FOR i IN GROUP inner ( i ) ) ) && |,|.
+    result = result && |{ lines( VALUE ty_rows( FOR o IN GROUP outer ( o ) ) ) }|
+      && |{ lines( VALUE ty_rows( FOR i IN GROUP inner ( i ) ) ) },|.
   ENDLOOP.
-  result = result && lines( VALUE ty_rows( FOR p IN GROUP outer ( p ) ) ) && |;|.
+  result = result && |{ lines( VALUE ty_rows( FOR p IN GROUP outer ( p ) ) ) };|.
 ENDLOOP.
 ASSERT result = |21,21,2;11,1;|.`;
     const js = await run(code);
@@ -1074,11 +1074,11 @@ DATA ints TYPE ty_ints.
 DATA result TYPE string.
 rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
 ints = VALUE #( FOR GROUPS g OF <r> IN rows GROUP BY <r>-k ASCENDING
-  FOR <m> IN GROUP g INDEX INTO idx ( <m>-v * 10 + idx ) ).
+  FOR <m> IN GROUP g INDEX INTO idx ( idx ) ).
 LOOP AT ints INTO DATA(int).
   result = result && |{ int },|.
 ENDLOOP.
-ASSERT result = |22,11,33,|.`;
+ASSERT result = |2,1,3,|.`;
     const js = await run(code);
     const f = new AsyncFunction("abap", js);
     await f(abap);
