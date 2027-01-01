@@ -4107,4 +4107,148 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("ns\ndp\npl");
   });
 
+  it("structured constant, LIKE and VALUE another structured constant", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CONSTANTS: BEGIN OF source,
+                 a TYPE i VALUE 7,
+                 b TYPE c LENGTH 2 VALUE 'xy',
+               END OF source.
+    CONSTANTS copy LIKE source VALUE source.
+    CLASS-METHODS run.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    ASSERT copy-a = 7.
+    ASSERT copy-b = 'xy'.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  lcl=>run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("structured constant, TYPE and VALUE another structured constant", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES: BEGIN OF ty,
+             a TYPE i,
+             b TYPE c LENGTH 2,
+           END OF ty.
+    CONSTANTS: BEGIN OF source,
+                 a TYPE i VALUE 7,
+                 b TYPE c LENGTH 2 VALUE 'xy',
+               END OF source.
+    CONSTANTS copy TYPE ty VALUE source.
+    CLASS-METHODS run.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    ASSERT copy-a = 7.
+    ASSERT copy-b = 'xy'.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  lcl=>run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("structured constant, VALUE a nested structure, and a copy of a copy", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CONSTANTS: BEGIN OF source,
+                 a TYPE i VALUE 7,
+                 BEGIN OF sub,
+                   b TYPE i VALUE 3,
+                 END OF sub,
+               END OF source.
+    CONSTANTS copy LIKE source VALUE source.
+    CONSTANTS again LIKE copy VALUE lcl=>copy.
+    CONSTANTS sub LIKE source-sub VALUE again-sub.
+    CLASS-METHODS run.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    ASSERT again-a = 7.
+    ASSERT again-sub-b = 3.
+    ASSERT sub-b = 3.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  lcl=>run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("structured constant, VALUE a structured constant of an interface", async () => {
+    const code = `
+INTERFACE lif.
+  CONSTANTS: BEGIN OF source,
+               a TYPE i VALUE 7,
+             END OF source.
+ENDINTERFACE.
+
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    INTERFACES lif.
+    CONSTANTS copy1 LIKE lif=>source VALUE lif=>source.
+    CONSTANTS copy2 LIKE lif~source VALUE lif~source.
+    CLASS-METHODS run.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    ASSERT copy1-a = 7.
+    ASSERT copy2-a = 7.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  lcl=>run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("static attribute, VALUE a structured constant, copied by value", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CONSTANTS: BEGIN OF source,
+                 a TYPE i VALUE 7,
+                 b TYPE c LENGTH 2 VALUE 'xy',
+               END OF source.
+    CLASS-DATA copy LIKE source VALUE source.
+    CLASS-METHODS run.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    ASSERT copy-a = 7.
+    copy-a = 9.
+    ASSERT source-a = 7.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  lcl=>run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });
