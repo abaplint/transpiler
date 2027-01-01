@@ -4,6 +4,7 @@ import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
 import {SourceTranspiler} from "../expressions";
 import {UniqueIdentifier} from "../unique_identifier";
+import {StaticClassToCreate} from "../object_creation";
 
 export class RaiseTranspiler implements IStatementTranspiler {
 
@@ -31,7 +32,6 @@ export class RaiseTranspiler implements IStatementTranspiler {
       p = traversal.traverse(parameters).getCode();
     }
     const extra = traversal.buildExtraCX(node);
-    const lookup = traversal.lookupClassOrInterface(classNameToken?.getStr(), classNameToken);
     const id = UniqueIdentifier.get();
 
     const messageSource = node.findDirectExpression(abaplint.Expressions.MessageSource);
@@ -97,7 +97,8 @@ ${textid}.get().attr4.set('IF_T100_DYN_MSG~MSGV4');
       throwError = `throw new Error("short dump");`;
     }
 
-    return new Chunk().append(pre + `const ${id} = await (new ${lookup}()).constructor_(${p});
+    const create = new StaticClassToCreate(className, classNameToken!, traversal).create(p);
+    return new Chunk().append(pre + `const ${id} = ${create};
 ${id}.EXTRA_CX = ${extra};${post}
 ${throwError}`, node, traversal);
   }

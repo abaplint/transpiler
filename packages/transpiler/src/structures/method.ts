@@ -4,6 +4,8 @@ import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
 import {InlineDeclarations} from "../inline";
 import {MethodImplementationTranspiler} from "../statements/method_implementation";
+import {ClassConstructors} from "../class_constructors";
+import {StaticAttributeAccess} from "../static_attribute_access";
 
 export class MethodTranspiler implements IStructureTranspiler {
 
@@ -29,6 +31,7 @@ export class MethodTranspiler implements IStructureTranspiler {
         }
         const declare = InlineDeclarations.buildDeclarations(node, traversal);
         ret.appendString(declare);
+        ret.appendString(this.classConstructorChecks(node, traversal));
       }
     }
 
@@ -41,6 +44,15 @@ export class MethodTranspiler implements IStructureTranspiler {
     }
     const cdef = traversal.getClassDefinition(token);
     return MethodImplementationTranspiler.tracksConstruction(cdef) ? cdef : undefined;
+  }
+
+  /** on entry the class constructors of the classes whose static attributes the method uses, while a method of the
+   *  class runs, the ones of the class and its super classes have run, see MethodImplementationTranspiler */
+  private classConstructorChecks(node: abaplint.Nodes.StructureNode, traversal: Traversal): string {
+    const token = node.findFirstExpression(abaplint.Expressions.MethodName)!.getFirstToken();
+    const scope = traversal.findCurrentScopeByToken(token);
+    const classDef = traversal.getClassDefinition(token);
+    return StaticAttributeAccess.entryChecks(node, traversal, ClassConstructors.chainNames(classDef, traversal, scope));
   }
 
 }

@@ -5,6 +5,8 @@ import {Traversal} from "../traversal";
 import {ConstantTranspiler, FieldChainTranspiler} from "../expressions";
 import {Chunk} from "../chunk";
 import {UniqueIdentifier} from "../unique_identifier";
+import {ClassConstructors} from "../class_constructors";
+import {StaticAttributeAccess} from "../static_attribute_access";
 
 export class MethodImplementationTranspiler implements IStatementTranspiler {
 
@@ -32,6 +34,7 @@ export class MethodImplementationTranspiler implements IStatementTranspiler {
     }
 
     const methodDef = this.findMethodParameters(scope);
+    const defaults: abaplint.Nodes.ExpressionNode[] = [];
 
     const vars = scope.getData().vars;
     for (const n in vars) {
@@ -116,6 +119,7 @@ export class MethodImplementationTranspiler implements IStatementTranspiler {
         }
 
         if (parameterDefault) {
+          defaults.push(parameterDefault);
           const val = this.buildDefault(parameterDefault, traversal, methodDef?.getFilename());
           if (passByValue === true || identifier.getMeta().includes(abaplint.IdentifierMeta.MethodChanging)) {
             after += "if (" + unique + " === undefined || " + unique + "." + varName + " === undefined) {" + varPrefixed + ".set(" + val + ");}\n";
@@ -181,7 +185,9 @@ export class MethodImplementationTranspiler implements IStatementTranspiler {
       guard = "\n" + this.buildRedefinitionGuard(classDef, Traversal.escapeNamespace(methodName)!, unique, traversal, scope, token);
     }
 
-    const str = staticMethod + "async " + isPrivate + Traversal.escapeNamespace(methodName) + "(" + unique + ") {" + guard + after;
+    const checks = this.buildClassConstructorChecks(token.getStr(), method, classDef, defaults, traversal, scope);
+
+    const str = staticMethod + "async " + isPrivate + Traversal.escapeNamespace(methodName) + "(" + unique + ") {" + guard + checks + after;
     return new Chunk().append(str, node, traversal);
   }
 
@@ -237,6 +243,22 @@ if (SUPER_METHOD === undefined) {
 ${traversal.buildRaiseIllegalMethod("this.CONSTRUCTING.INTERNAL_NAME.split(\"-\").pop()", token.getStr().toUpperCase(), token)}}
 return SUPER_METHOD.call(this${input === "" ? "" : ", " + input});
 }`;
+  }
+
+  /** before the parameters, as their default values can read static attributes: a static method, also one of an
+   *  interface, runs the class constructors of its class, see ClassConstructors; the checks of the body follow in
+   *  MethodTranspiler. Defaults can be from the definition in another file, they are resolved in the method's scope */
+  private buildClassConstructorChecks(name: string, method: abaplint.IMethodDefinition | undefined,
+                                      classDef: abaplint.IClassDefinition | undefined, defaults: abaplint.Nodes.ExpressionNode[],
+                                      traversal: Traversal, scope: abaplint.ISpaghettiScopeNode): string {
+    let ret = "";
+    if (method?.isStatic() === true && name.toUpperCase() !== "CLASS_CONSTRUCTOR"
+        && ClassConstructors.inChain(classDef, traversal, scope)) {
+      const className = scope.getParent()?.getIdentifier().sname?.toLowerCase();
+      ret += ClassConstructors.check(Traversal.escapeNamespace(className)!);
+    }
+    ret += StaticAttributeAccess.entryChecks(defaults, traversal, ClassConstructors.chainNames(classDef, traversal, scope), scope);
+    return ret === "" ? "" : "\n" + ret.trimEnd();
   }
 
   private isRedefinition(name: string, cdef: abaplint.IClassDefinition): boolean {

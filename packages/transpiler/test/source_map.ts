@@ -298,6 +298,7 @@ ENDTRY.`;
 try {
   foo.set(abap.IntegerFactory.get(1));
 } catch (e) {
+  if (e?.constructor?.INTERNAL_CCTOR_DONE === false) await abap.classConstructor(e.constructor);
   if ((abap.Classes['CX_SY_ZERODIVIDE'] && e instanceof abap.Classes['CX_SY_ZERODIVIDE'])) {
     foo.set(abap.IntegerFactory.get(2));
 ${secondHead}
@@ -307,17 +308,18 @@ ${secondHead}
   }
 }`);
     // every mapping inside the source; unmapped at their first column are only the javascript's own
-    // lines: "} catch (e) {", the "}" that opens "} else if" of a second handler, and the rethrow
+    // lines: "} catch (e) {", the class constructor check, the "}" that opens "} else if" of a second handler,
+    // and the rethrow
     const stats = await validateSourceMap(abap, result!.js, result!.map!);
-    expect(stats.unmappedLines).to.deep.equal([4, 7, 9, 10, 11]);
+    expect(stats.unmappedLines).to.deep.equal([4, 5, 8, 10, 11, 12]);
 
     const consumer = await new sourceMap.SourceMapConsumer(JSON.parse(result!.map!));
     const jsLines = result!.js.split("\n");
     const codeCol = (l: string) => l.length - l.trimStart().length;
     // the handler heads at their CATCH, the bodies at their own lines
-    expect(consumer.originalPositionFor({line: 5, column: codeCol(jsLines[4])}).line).to.equal(4);
-    expect(consumer.originalPositionFor({line: 6, column: codeCol(jsLines[5])}).line).to.equal(5);
-    expect(consumer.originalPositionFor({line: 8, column: codeCol(jsLines[7])}).line).to.equal(7);
+    expect(consumer.originalPositionFor({line: 6, column: codeCol(jsLines[5])}).line).to.equal(4);
+    expect(consumer.originalPositionFor({line: 7, column: codeCol(jsLines[6])}).line).to.equal(5);
+    expect(consumer.originalPositionFor({line: 9, column: codeCol(jsLines[8])}).line).to.equal(7);
   });
 
 });

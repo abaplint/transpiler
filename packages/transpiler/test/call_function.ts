@@ -7,7 +7,7 @@ describe("Transpile CALL FUNCTION", () => {
   const illegalFunc = "abap.Classes['CX_SY_DYN_CALL_ILLEGAL_FUNC'.trimEnd()]";
   const extra = `{"INTERNAL_FILENAME": "zfoobar.prog.abap","INTERNAL_LINE": 1}`;
   // eslint-disable-next-line max-len
-  const guard = `if (${call} === undefined) { if (${illegalFunc} === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_FUNC not found"; } else { throw Object.assign(await new ${illegalFunc}().constructor_({function: new abap.types.String().set(${name})}), {EXTRA_CX: ${extra}});} }\n`;
+  const guard = `if (${call} === undefined) { if (${illegalFunc} === undefined) { throw "CX_SY_DYN_CALL_ILLEGAL_FUNC not found"; } else { if (${illegalFunc}.INTERNAL_CCTOR_DONE === false) await abap.classConstructor(${illegalFunc}); throw Object.assign(await new ${illegalFunc}().constructor_({function: new abap.types.String().set(${name})}), {EXTRA_CX: ${extra}});} }\n`;
 
   const tests = [
     {abap: "CALL FUNCTION 'BAR' IN UPDATE TASK.",

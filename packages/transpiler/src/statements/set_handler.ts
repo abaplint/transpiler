@@ -4,11 +4,13 @@ import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
 import {MethodSourceTranspiler, SourceTranspiler} from "../expressions";
 import {UnknownTypesEnum} from "../types";
+import {ClassConstructors} from "../class_constructors";
 
 export class SetHandlerTranspiler implements IStatementTranspiler {
 
   public transpile(node: abaplint.Nodes.StatementNode, traversal: Traversal): Chunk {
     const methods: string[] = [];
+    let checks = "";
     let eventClass: string | undefined = undefined;
     let eventName: string | undefined = undefined;
     let forClass = "";
@@ -19,6 +21,7 @@ export class SetHandlerTranspiler implements IStatementTranspiler {
       const lastDot = msource.lastIndexOf(".");
       const receiver = lastDot === -1 ? "this" : msource.substring(0, lastDot);
       methods.push(`{method: ${msource}, receiver: ${receiver}}`);
+      checks += this.buildClassConstructorCheck(m, traversal);
 
       if (eventClass === undefined) {
         const nameToken = m.getLastToken();
@@ -54,10 +57,21 @@ export class SetHandlerTranspiler implements IStatementTranspiler {
       activation = ", " + new SourceTranspiler().transpile(activationExpression, traversal).getCode();
     }
 
-    return new Chunk().append(`abap.statements.setHandler({EVENT_NAME: "${eventName}", EVENT_CLASS: "${eventClass}"${forClass}}, [${methods.join(",")}], ${f}${activation});`, node, traversal);
+    return new Chunk().appendString(checks).append(`abap.statements.setHandler({EVENT_NAME: "${eventName}", EVENT_CLASS: "${eventClass}"${forClass}}, [${methods.join(",")}], ${f}${activation});`, node, traversal);
   }
 
 ///////////////////////////////////////////////////////////////////////
+
+  /** a static handler, class=>method, accesses the class: its class constructors run here, see ClassConstructors */
+  private buildClassConstructorCheck(methodSource: abaplint.Nodes.ExpressionNode, traversal: Traversal): string {
+    const [className, arrow, methodName] = methodSource.getChildren();
+    if (!(className instanceof abaplint.Nodes.ExpressionNode) || !(className.get() instanceof abaplint.Expressions.ClassName)
+        || arrow?.getFirstToken().getStr() !== "=>" || methodName === undefined) {
+      return "";
+    }
+    const scope = traversal.findCurrentScopeByToken(className.getFirstToken());
+    return ClassConstructors.checkForStaticMethod(className.concatTokens(), methodName.concatTokens().toUpperCase(), traversal, scope);
+  }
 
   /** a handler FOR EVENT ... OF a subclass of the class declaring the event only reacts to that subclass */
   private findForClass(mdef: abaplint.Types.MethodDefinition, eventClass: string,
