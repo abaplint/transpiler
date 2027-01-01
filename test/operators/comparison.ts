@@ -732,4 +732,216 @@ ENDIF.`;
     expect(abap.console.get()).to.equal(`2\n3`);
   });
 
+  it("date and integer, equal", async () => {
+    const code = `
+DATA date TYPE d.
+DATA later TYPE d.
+date = '20250101'.
+later = '20250115'.
+DATA(due) = date + 14.
+ASSERT due = later.
+ASSERT later = due.
+ASSERT NOT later <> due.
+ASSERT later <= due.
+ASSERT later >= due.
+ASSERT NOT later < due.
+ASSERT NOT later > due.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("date and larger integer", async () => {
+    const code = `
+DATA date TYPE d.
+DATA days TYPE i.
+date = '20250101'.
+days = date.
+days = days + 1.
+ASSERT date <> days.
+ASSERT date < days.
+ASSERT date <= days.
+ASSERT days > date.
+ASSERT days >= date.
+ASSERT NOT date > days.
+ASSERT NOT days <= date.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("time and integer, equal", async () => {
+    const code = `
+DATA tim TYPE t.
+DATA seconds TYPE i.
+tim = '000130'.
+seconds = tim.
+ASSERT seconds = tim.
+ASSERT tim = seconds.
+ASSERT NOT tim <> seconds.
+ASSERT tim <= seconds.
+ASSERT tim >= seconds.
+ASSERT NOT tim < seconds.
+ASSERT NOT tim > seconds.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("time and larger integer", async () => {
+    const code = `
+DATA tim TYPE t.
+DATA seconds TYPE i.
+tim = '000130'.
+seconds = tim.
+seconds = seconds + 1.
+ASSERT tim <> seconds.
+ASSERT tim < seconds.
+ASSERT tim <= seconds.
+ASSERT seconds > tim.
+ASSERT seconds >= tim.
+ASSERT NOT tim > seconds.
+ASSERT NOT seconds <= tim.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("initial date and time are 0", async () => {
+    const code = `
+DATA date TYPE d.
+DATA tim TYPE t.
+ASSERT date = 0.
+ASSERT 0 = date.
+ASSERT date < 1.
+ASSERT tim = 0.
+ASSERT 0 = tim.
+ASSERT tim < 1.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("blank date is 0 compared with integer", async () => {
+    const code = `
+DATA date TYPE d.
+date = ' '.
+ASSERT date = 0.
+ASSERT 0 = date.
+ASSERT date < 1.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("blank time is 0 compared with integer", async () => {
+    const code = `
+DATA tim TYPE t.
+tim = ' '.
+ASSERT tim = 0.
+ASSERT 0 = tim.
+ASSERT tim < 1.
+ASSERT 1 > tim.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("date and time with packed", async () => {
+    const code = `
+DATA date TYPE d.
+DATA tim TYPE t.
+DATA num TYPE p LENGTH 8 DECIMALS 1.
+date = '20250101'.
+num = date.
+ASSERT date = num.
+ASSERT num = date.
+tim = '000130'.
+num = tim.
+ASSERT tim = num.
+ASSERT num = tim.
+tim = '000001'.
+num = '1.5'.
+ASSERT tim <> num.
+ASSERT tim < num.
+ASSERT num > tim.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("date and time with float", async () => {
+    const code = `
+DATA date TYPE d.
+DATA tim TYPE t.
+DATA num TYPE f.
+date = '20250101'.
+num = date.
+ASSERT date = num.
+ASSERT num = date.
+tim = '000130'.
+num = tim.
+ASSERT tim = num.
+ASSERT num = tim.
+tim = '000001'.
+num = '1.5'.
+ASSERT tim <> num.
+ASSERT tim < num.
+ASSERT num > tim.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("date and integer, field symbols", async () => {
+    const code = `
+DATA date TYPE d.
+DATA days TYPE i.
+date = '20250101'.
+days = date.
+FIELD-SYMBOLS <date> TYPE any.
+FIELD-SYMBOLS <days> TYPE any.
+ASSIGN date TO <date>.
+ASSIGN days TO <days>.
+ASSERT <days> = <date>.
+ASSERT <date> = <days>.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("date and integer, BETWEEN", async () => {
+    const code = `
+DATA date TYPE d.
+DATA days TYPE i.
+date = '20250101'.
+days = date.
+DATA low TYPE i.
+DATA high TYPE i.
+low = days - 1.
+high = days + 1.
+ASSERT date BETWEEN low AND high.
+ASSERT days BETWEEN date AND date.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("date and time with text", async () => {
+    const code = `
+DATA date TYPE d.
+DATA tim TYPE t.
+date = '20250101'.
+tim = '000130'.
+ASSERT date = '20250101'.
+ASSERT '20250101' = date.
+ASSERT date < '20250102'.
+ASSERT tim = '000130'.
+ASSERT '000130' = tim.
+ASSERT tim < '000131'.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });
