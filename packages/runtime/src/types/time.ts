@@ -75,11 +75,14 @@ export class Time implements ICharacter {
   }
 
   public getNumeric(): number {
+// content that is not a time, eg. blanks, converts to 0
+    if (/^\d{6}$/.test(this.value) === false) {
+      return 0;
+    }
     const hours = parseInt(this.value.substr(0,2),10);
     const minutes = parseInt(this.value.substr(2,2),10);
     const seconds = parseInt(this.value.substr(4,2),10);
-// NaN if a part has no digits, eg. blanks, converts to 0
-    return hours * 3600 + minutes * 60 + seconds || 0;
+    return hours * 3600 + minutes * 60 + seconds;
   }
 
   public getOffset(input: {offset?: number | INumeric | Hex, length?: number | INumeric | Hex}) {

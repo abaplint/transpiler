@@ -847,6 +847,28 @@ ASSERT 1 > tim.`;
     await f(abap);
   });
 
+  it("content that is not a time is 0", async () => {
+    const code = `
+DATA text TYPE c LENGTH 6.
+DATA tim TYPE t.
+DATA seconds TYPE i.
+text = '12'.
+tim = text.
+ASSERT tim = 0.
+ASSERT tim < 1.
+seconds = tim.
+ASSERT seconds = 0.
+text = '1A2B3C'.
+tim = text.
+ASSERT tim = 0.
+ASSERT tim < 1.
+seconds = tim.
+ASSERT seconds = 0.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
   it("date and time with packed", async () => {
     const code = `
 DATA date TYPE d.
