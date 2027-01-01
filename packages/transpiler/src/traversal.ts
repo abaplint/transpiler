@@ -1234,18 +1234,19 @@ this.CONSTRUCTING = undefined;\n`;
       type = type instanceof abaplint.BasicTypes.StructureType ? type.getComponentByName(name) : undefined;
       value = Object.entries(value ?? {}).find(([key]) => key.toUpperCase() === name)?.[1];
     }
-    return Traversal.sameComponents(type, identifier.getType())
-      ? new abaplint.TypedIdentifier(identifier.getToken(), filename, identifier.getType(), identifier.getMeta(), value)
-      : undefined;
+    value = Traversal.mapValues(value, type, identifier.getType());
+    return new abaplint.TypedIdentifier(identifier.getToken(), filename, identifier.getType(), identifier.getMeta(), value);
   }
 
-  private static sameComponents(a: abaplint.AbstractType | undefined, b: abaplint.AbstractType): boolean {
-    if (!(a instanceof abaplint.BasicTypes.StructureType) || !(b instanceof abaplint.BasicTypes.StructureType)) {
-      return a instanceof abaplint.BasicTypes.StructureType === b instanceof abaplint.BasicTypes.StructureType;
+  /** the components are copied by position, the names can differ and the target can be shorter */
+  private static mapValues(value: any, from: abaplint.AbstractType | undefined, to: abaplint.AbstractType): any {
+    if (!(from instanceof abaplint.BasicTypes.StructureType) || !(to instanceof abaplint.BasicTypes.StructureType)) {
+      return from instanceof abaplint.BasicTypes.StructureType === to instanceof abaplint.BasicTypes.StructureType ? value : undefined;
     }
-    const other = b.getComponents();
-    return a.getComponents().length === other.length && a.getComponents().every((c, i) =>
-      c.name.toUpperCase() === other[i].name.toUpperCase() && Traversal.sameComponents(c.type, other[i].type));
+    const source = from.getComponents();
+    const target = to.getComponents();
+    return target.length > source.length ? undefined : Object.fromEntries(target.map((t, i) =>
+      [t.name, Traversal.mapValues(value?.[source[i].name], source[i].type, t.type)]));
   }
 
   /** the names of the constants of an enumerated type declared in a class or interface, in the

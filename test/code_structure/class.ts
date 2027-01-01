@@ -4163,6 +4163,64 @@ START-OF-SELECTION.
     await f(abap);
   });
 
+  it("structured constant, TYPE and VALUE another structured constant, other component names", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES: BEGIN OF ty,
+             b TYPE i,
+             a TYPE c LENGTH 2,
+           END OF ty.
+    CONSTANTS: BEGIN OF source,
+                 a TYPE i VALUE 7,
+                 b TYPE c LENGTH 2 VALUE 'xy',
+               END OF source.
+    CONSTANTS copy TYPE ty VALUE source.
+    CLASS-METHODS run.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    ASSERT copy-b = 7.
+    ASSERT copy-a = 'xy'.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  lcl=>run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("structured constant, TYPE and VALUE another structured constant, fewer components", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    TYPES: BEGIN OF ty,
+             z TYPE i,
+           END OF ty.
+    CONSTANTS: BEGIN OF source,
+                 a TYPE i VALUE 7,
+                 b TYPE c LENGTH 2 VALUE 'xy',
+               END OF source.
+    CONSTANTS copy TYPE ty VALUE source.
+    CLASS-METHODS run.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    ASSERT copy-z = 7.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  lcl=>run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
   it("structured constant, VALUE a nested structure, and a copy of a copy", async () => {
     const code = `
 CLASS lcl DEFINITION.
