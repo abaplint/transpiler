@@ -137,4 +137,66 @@ ENDIF.`;
     expect(abap.console.get()).to.equal("renumbered\nstill compared");
   });
 
+  it("pcre, anchors \\A and \\z", async () => {
+    const code = `
+    ASSERT matches( val = \`12\` pcre = \`\\A[0-9]+\\z\` ).
+    ASSERT NOT matches( val = \`1a\` pcre = \`\\A[0-9]+\\z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, anchor \\Z", async () => {
+    const code = `
+    ASSERT matches( val = \`12\` pcre = \`\\A[0-9]+\\Z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, anchor \\Z does not consume the newline", async () => {
+    const code = `
+    ASSERT matches( val = |12\\n| pcre = \`[0-9]+\\Z\\n\` ).
+    ASSERT NOT matches( val = |12\\n| pcre = \`[0-9]+\\Z\` ).
+    ASSERT NOT matches( val = |12\\n\\n| pcre = \`[0-9]+\\Z\\n\\n\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, escaped backslash before A and z", async () => {
+    const code = `
+    ASSERT matches( val = \`\\A1\\z\` pcre = \`\\\\A1\\\\z\` ).
+    ASSERT NOT matches( val = \`1\` pcre = \`\\\\A1\\\\z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, anchors with possessive quantifier and back reference", async () => {
+    const code = `
+    ASSERT matches( val = \`aabb\` pcre = \`\\Aa++(b)\\1\\z\` ).
+    ASSERT NOT matches( val = \`aabc\` pcre = \`\\Aa++(b)\\1\\z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, anchors with Unicode property", async () => {
+    const code = `
+    ASSERT matches( val = \`AB\` pcre = \`\\A\\p{Lu}+\\z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("pcre, anchor \\Z does not consume carriage return and newline", async () => {
+    const code = `
+    ASSERT matches( val = |12\\r\\n| pcre = \`12\\Z\\r\\n\` ).
+    ASSERT NOT matches( val = |12\\r\\n| pcre = \`12\\Z\` ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });
