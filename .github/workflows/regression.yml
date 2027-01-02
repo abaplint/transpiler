@@ -24,15 +24,34 @@ jobs:
       github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # the groups in regression.js, gui takes longer than all the others together
+        group: [gui, other]
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-node@v7
+    - run: node .github/regression/regression.js ${{ matrix.group }}
+    - uses: actions/upload-artifact@v4
+      with:
+        name: partial-regression-${{ matrix.group }}
+        path: comment-regression-${{ matrix.group }}.json
+        if-no-files-found: error
+        retention-days: 5
+
+  # in its own job, so the runtimes are not affected by the regression tests
+  performance:
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
     - uses: actions/checkout@v7
       with:
         fetch-depth: 0
     - uses: actions/setup-node@v7
-
-    - name: Regression
-      run: |
-        node .github/regression/regression.js
 
     - name: Performance
       run: |
@@ -60,14 +79,34 @@ jobs:
         cd .. && cd ..
         ls -salh
         node ./performance.js
+        cp comment-performance.txt "$GITHUB_WORKSPACE/"
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: partial-performance
+        path: comment-performance.txt
+        if-no-files-found: error
+        retention-days: 5
+
+  # skipped if the jobs above are skipped or fail
+  result:
+    needs: [regression, performance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: partial-*
+        merge-multiple: true
 
     - name: Build body from file
       env:
         PR_NUMBER: ${{ github.event.pull_request.number }}
       run: |
-        cp comment-regression.txt ../../
+        node .github/regression/comment.js comment-regression-*.json
         mkdir -p "$RUNNER_TEMP/regression-result"
-        cat ../../comment-regression.txt ../../comment-performance.txt > "$RUNNER_TEMP/regression-result/comment-body.txt"
+        cat comment-regression.txt comment-performance.txt > "$RUNNER_TEMP/regression-result/comment-body.txt"
         # Empty on push runs, the comment workflow then finds the PR itself
         echo "$PR_NUMBER" > "$RUNNER_TEMP/regression-result/pr-number.txt"
         cat "$RUNNER_TEMP/regression-result/comment-body.txt" >> "$GITHUB_STEP_SUMMARY"
