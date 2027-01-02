@@ -13,15 +13,20 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
-    - name: npm install
+    - run: npm run install
+    - run: npm run link-local
+    # CI runs the full tests for PRs, here they only run before deploying
+    - name: test
+      if: github.ref == 'refs/heads/main'
       run: |
         npm run docker:start
-        npm run install
-        npm run link-local
         npm test
-        cd web/transpiler
-        npm install
-        npm run build
+    - name: compile
+      if: github.ref != 'refs/heads/main'
+      run: npm run compile
+    - name: build
+      working-directory: web/transpiler
+      run: npm run build
     - name: deploy transpiler.abaplint.org
       uses: peaceiris/actions-gh-pages@v4
       if: github.ref == 'refs/heads/main' && github.repository == 'abaplint/transpiler'
