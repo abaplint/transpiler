@@ -37,6 +37,8 @@ export class ConstantsTranspiler implements IStructureTranspiler {
       const value = c.findFirstExpression(abaplint.Expressions.Constant);
       if (value) {
         ret += `${prefix}${Traversal.componentAccess(field)}.set(${traversal.traverse(value).getCode()});\n`;
+      } else {
+        ret += DataTranspiler.buildValue(c, prefix + Traversal.componentAccess(field), traversal).trim() + "\n";
       }
     }
 

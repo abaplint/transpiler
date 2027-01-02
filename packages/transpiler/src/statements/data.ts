@@ -54,7 +54,8 @@ export class DataTranspiler implements IStatementTranspiler {
     this.variableName = Traversal.prefixVariable(Traversal.escapeNamespace(found.getName().toLowerCase()));
 
     let value: string;
-    if (found.getValue() !== undefined && node.concatTokens().includes(" & ")) {
+    const behindReference = node.findFirstExpression(abaplint.Expressions.Value)?.concatTokens().includes("->") === true;
+    if (behindReference || (found.getValue() !== undefined && node.concatTokens().includes(" & "))) {
       value = "\n" + traversal.setValues(found, this.variableName);
     } else {
       value = DataTranspiler.buildValue(node, this.variableName, traversal);
@@ -124,9 +125,13 @@ export class DataTranspiler implements IStatementTranspiler {
       } else if (str) {
         const escaped = ConstantTranspiler.escape(ConstantTranspiler.trimTextFieldLiteral(str.concatTokens()));
         value = "\n" + name + ".set(" + escaped + ");";
-      } else if (val.getChildren()[1].get() instanceof abaplint.Expressions.SimpleFieldChain) {
-        const s = new FieldChainTranspiler().transpile(val.getChildren()[1] as abaplint.Nodes.ExpressionNode, traversal).getCode();
-        value = "\n" + name + ".set(" + s + ");";
+      } else if (val.getChildren()[1].get() instanceof abaplint.Expressions.SimpleFieldChain2) {
+        const chain = val.getChildren()[1] as abaplint.Nodes.ExpressionNode;
+        if (chain.concatTokens().includes("->")) {
+          value = "\n" + traversal.setValueBehindReference(chain, name);
+        } else {
+          value = "\n" + name + ".set(" + new FieldChainTranspiler().transpile(chain, traversal).getCode() + ");";
+        }
       }
     }
     return value;

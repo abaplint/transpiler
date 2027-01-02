@@ -4457,4 +4457,92 @@ START-OF-SELECTION.
     await f(abap);
   });
 
+  it("structured constant, VALUE a structured constant behind a reference", async () => {
+    const code = `
+CLASS lcl_source DEFINITION.
+  PUBLIC SECTION.
+    CONSTANTS: BEGIN OF source,
+                 a TYPE i VALUE 7,
+                 BEGIN OF sub,
+                   b TYPE i VALUE 3,
+                 END OF sub,
+               END OF source.
+ENDCLASS.
+
+CLASS lcl_source IMPLEMENTATION.
+ENDCLASS.
+
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CLASS-DATA ref TYPE REF TO lcl_source.
+    CLASS-DATA: BEGIN OF group,
+                  ref TYPE REF TO lcl_source,
+                END OF group.
+    CONSTANTS copy LIKE lcl_source=>source VALUE ref->source.
+    CONSTANTS sub LIKE lcl_source=>source-sub VALUE ref->source-sub.
+    CONSTANTS qualified LIKE lcl_source=>source VALUE lcl=>ref->source.
+    CONSTANTS component LIKE lcl_source=>source-sub VALUE lcl=>group-ref->source-sub.
+    CLASS-METHODS run.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    ASSERT copy-a = 7.
+    ASSERT copy-sub-b = 3.
+    ASSERT sub-b = 3.
+    ASSERT qualified-a = 7.
+    ASSERT qualified-sub-b = 3.
+    ASSERT component-b = 3.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  lcl=>run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("constants in a method, VALUE a constant behind a reference", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CONSTANTS: BEGIN OF source,
+                 a TYPE i VALUE 7,
+               END OF source.
+    CONSTANTS text TYPE c LENGTH 2 VALUE 'xy'.
+    CLASS-METHODS run.
+ENDCLASS.
+
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    DATA ref TYPE REF TO lcl.
+    CONSTANTS copy LIKE lcl=>source VALUE ref->source.
+    CONSTANTS number TYPE i VALUE ref->source-a.
+    DATA text TYPE c LENGTH 2 VALUE ref->text.
+    CONSTANTS: BEGIN OF group,
+                 a TYPE i VALUE ref->source-a,
+                 b TYPE i VALUE number,
+                 c TYPE c LENGTH 2 VALUE lcl=>text,
+               END OF group.
+    DATA: BEGIN OF row,
+            a TYPE i VALUE ref->source-a,
+          END OF row.
+    ASSERT copy-a = 7.
+    ASSERT number = 7.
+    ASSERT text = 'xy'.
+    ASSERT group-a = 7.
+    ASSERT group-b = 7.
+    ASSERT group-c = 'xy'.
+    ASSERT row-a = 7.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  lcl=>run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });
