@@ -557,4 +557,21 @@ ASSERT result = |B|.`;
     await f(abap);
   });
 
+  it("FOR GROUPS, USING KEY, alias of the primary key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE SORTED TABLE OF ty_row WITH NON-UNIQUE KEY primary_key ALIAS pk COMPONENTS k.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR GROUPS g OF row IN rows USING KEY pk GROUP BY row-k NEXT s = s && |{ g },| ).
+ASSERT result = |A,B,C,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });

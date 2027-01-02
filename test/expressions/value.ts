@@ -1306,4 +1306,79 @@ ENDLOOP.`;
     expect(abap.console.get()).to.equal("1");
   });
 
+  it("FOR USING KEY, alias of the primary key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE SORTED TABLE OF ty_row WITH NON-UNIQUE KEY primary_key ALIAS pk COMPONENTS k.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+result = VALUE #( FOR row IN rows USING KEY pk ( row-v ) ).
+ASSERT result = VALUE ty_numbers( ( 2 ) ( 1 ) ( 3 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, USING KEY, alias of the primary key of a hashed table", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY primary_key ALIAS pk COMPONENTS k.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i USING KEY pk ( i * 10 + row-v ) ).
+ASSERT result = VALUE ty_numbers( ( 1 ) ( 2 ) ( 3 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("FOR USING KEY, alias of the primary key in a variable", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE SORTED TABLE OF ty_row WITH NON-UNIQUE KEY primary_key ALIAS pk COMPONENTS k.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+DATA name TYPE string.
+name = 'PK'.
+result = VALUE #( FOR row IN rows USING KEY (name) ( row-v ) ).
+ASSERT result = VALUE ty_numbers( ( 2 ) ( 1 ) ( 3 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, USING KEY, alias of a secondary key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk ALIAS other COMPONENTS k.
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA result TYPE ty_numbers.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+result = VALUE #( FOR row IN rows INDEX INTO i USING KEY other ( i * 10 + row-v ) ).
+ASSERT result = VALUE ty_numbers( ( 12 ) ( 21 ) ( 33 ) ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });
