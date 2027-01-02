@@ -117,13 +117,9 @@ export class ReduceBodyTranspiler {
     }
 
     const indexTarget = loopExpression.findExpressionAfterToken("INTO");
-    const beforeLoop: string[] = [];
     if (indexTarget && indexTarget instanceof Nodes.ExpressionNode) {
-      const indexName = UniqueIdentifier.get();
       const indexCode = traversal.traverse(indexTarget).getCode();
-      beforeLoop.push(`let ${indexName} = 1;`);
-      preBody.push(`const ${indexCode} = new abap.types.Integer().set(${indexName});`);
-      postBody.push(`${indexName}++;`);
+      preBody.push(`const ${indexCode} = new abap.types.Integer().set(abap.builtin.sy.get().tabix);`);
     }
 
     const letNode = forExpression.findDirectExpression(Expressions.Let);
@@ -133,7 +129,7 @@ export class ReduceBodyTranspiler {
 
     const opts = options.length === 0 ? "" : `, {${options.join(", ")}}`;
     return {
-      beforeLoop,
+      beforeLoop: [],
       open: `for await (const ${unique} of abap.statements.loop(${loopSource}${opts})) {`,
       preBody,
       postBody,

@@ -2131,4 +2131,43 @@ WRITE / sy-subrc.`;
     expect(abap.console.get()).to.equal("202\n303\nto\n202\nfirst\n101\nwhere\n303\n4");
   });
 
+  it("LOOP AT USING KEY, alias of the primary key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE SORTED TABLE OF ty_row WITH NON-UNIQUE KEY primary_key ALIAS pk COMPONENTS k.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+LOOP AT rows INTO DATA(row) USING KEY pk.
+  result = result && |{ sy-tabix }/{ row-v },|.
+ENDLOOP.
+ASSERT result = |1/2,2/1,3/3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("LOOP AT USING KEY, alias of a secondary key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk ALIAS other COMPONENTS k.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+LOOP AT rows INTO DATA(row) USING KEY other.
+  result = result && |{ sy-tabix }/{ row-v },|.
+ENDLOOP.
+ASSERT result = |1/2,2/1,3/3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });
