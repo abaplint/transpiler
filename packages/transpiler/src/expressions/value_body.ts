@@ -4,6 +4,7 @@ import {Chunk} from "../chunk";
 import {TypeNameOrInfer} from "./type_name_or_infer";
 import {ValueBodyLineTranspiler} from "./value_body_line";
 import {FieldAssignmentTranspiler} from "./field_assignment";
+import {FieldChainTranspiler} from "./field_chain";
 import {FieldSymbolTranspiler} from "../statements";
 import {SourceFieldSymbolTranspiler} from "./source_field_symbol";
 import {LetTranspiler} from "./let";
@@ -148,12 +149,18 @@ export class ValueBodyTranspiler {
           throw new Error("ValueBody FOR todo, " + body.concatTokens());
         }
 
-        let loopWhere = "";
+        const options: string[] = [];
         const whereNode = child.findDirectExpression(Expressions.ComponentCond);
         if (whereNode) {
-          const where = traversal.traverse(whereNode).getCode();
-          loopWhere = `, {"where": async ` + where + `}`;
+          options.push(`"where": async ` + traversal.traverse(whereNode).getCode());
         }
+        const keyNode = loop.findExpressionAfterToken("KEY");
+        if (keyNode) {
+          const chain = keyNode.findDirectExpression(Expressions.FieldChain);
+          const name = keyNode.get() instanceof Expressions.Dynamic ? keyNode.concatTokens() : `"${keyNode.concatTokens().toLowerCase()}"`;
+          options.push("usingKey: " + (chain ? new FieldChainTranspiler(true).transpile(chain, traversal).getCode() : name));
+        }
+        const opts = options.length === 0 ? "" : `, {${options.join(", ")}}`;
 
         const base = loop.findDirectExpression(Expressions.ValueBase);
         if (base) {
@@ -195,7 +202,7 @@ export class ValueBodyTranspiler {
 
         const descriptor: LoopDescriptor = {
           beforeLoop: [],
-          open: `for await (const ${uniqueName} of abap.statements.${groupEntry ? "loopGroup" : "loop"}(${source}${loopWhere})) {`,
+          open: `for await (const ${uniqueName} of abap.statements.${groupEntry ? "loopGroup" : "loop"}(${source}${opts})) {`,
           preBody: preBodyStatements,
           postBody: [],
           close: "}",
@@ -205,15 +212,8 @@ export class ValueBodyTranspiler {
         const indexTarget = loopTokens.includes("INDEX INTO") ? loop.findExpressionAfterToken("INTO") : undefined;
         if (indexTarget && indexTarget instanceof Nodes.ExpressionNode) {
           const indexCode = traversal.traverse(indexTarget).getCode();
-          if (groupEntry) {
-            // first, a LET can change sy-tabix
-            descriptor.preBody.unshift(`const ${indexCode} = new abap.types.Integer().set(abap.builtin.sy.get().tabix);`);
-          } else {
-            const counterName = UniqueIdentifier.get();
-            descriptor.beforeLoop.push(`let ${counterName} = 1;`);
-            descriptor.preBody.push(`const ${indexCode} = new abap.types.Integer().set(${counterName});`);
-            descriptor.postBody.push(`${counterName}++;`);
-          }
+          // first, a LET can use the index, or change sy-tabix
+          descriptor.preBody.unshift(`const ${indexCode} = new abap.types.Integer().set(abap.builtin.sy.get().tabix);`);
         }
 
         descriptors.push(descriptor);
