@@ -66,7 +66,7 @@ export function constantSource(reg: abaplint.IRegistry, chain: abaplint.Nodes.Ex
   }
   const declared = findStatement(obj, identifier)?.findDirectExpression(abaplint.Expressions.Value);
   const next = declared?.getChildren()[1];
-  if (next instanceof abaplint.Nodes.ExpressionNode && next.get() instanceof abaplint.Expressions.SimpleFieldChain) {
+  if (next instanceof abaplint.Nodes.ExpressionNode && next.get() instanceof abaplint.Expressions.SimpleFieldChain2) {
     const further = constantSource(reg, next, [...path, key]);
     return further.kind === "void" ? member : further;
   }

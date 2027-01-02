@@ -1212,15 +1212,34 @@ this.CONSTRUCTING = undefined;\n`;
     }
     const chain = obj.getABAPFileByName(filename)?.getStatements()
       .find(s => start.isBetween(s.getStart(), s.getEnd()))
-      ?.findFirstExpression(abaplint.Expressions.Value)?.findDirectExpression(abaplint.Expressions.SimpleFieldChain);
+      ?.findFirstExpression(abaplint.Expressions.Value)?.findDirectExpression(abaplint.Expressions.SimpleFieldChain2);
     if (chain === undefined) {
       return undefined;
     }
 
+    const source = this.resolveConstant(chain, obj, filename, [...path, identifier]);
+    if (source === undefined) {
+      return undefined;
+    }
+    if (source.type instanceof abaplint.BasicTypes.StructureType !== identifier.getType() instanceof abaplint.BasicTypes.StructureType) {
+      return undefined;
+    }
+    const value = Traversal.fillValues(Traversal.flatValues(source.value, source.type), identifier.getType());
+    return new abaplint.TypedIdentifier(identifier.getToken(), filename, identifier.getType(), identifier.getMeta(), value);
+  }
+
+  /** type and value of the constant a chain behind VALUE names, "const-comp", "lcl=>const" or "ref->const" */
+  private resolveConstant(chain: abaplint.Nodes.ExpressionNode, obj: abaplint.ABAPObject, filename: string,
+                          path: abaplint.TypedIdentifier[] = []): {type: abaplint.AbstractType | undefined, value: any} | undefined {
+    const start = chain.getFirstToken().getStart();
     // the constant can be declared in another object, eg. a global interface the class implements
     const scope = this.spaghetti.lookupPosition(start, filename)
       ?? new abaplint.SyntaxLogic(this.reg, obj).run().spaghetti.lookupPosition(start, filename);
-    const token = (chain.findDirectExpression(abaplint.Expressions.AttributeName) ?? chain).getFirstToken();
+    // behind a reference, "ref->const-comp", the last attribute is the constant
+    const attribute = chain.findDirectExpressions(abaplint.Expressions.AttributeName).slice(-1)[0];
+    const token = (attribute ?? chain).getFirstToken();
+    const components = chain.findDirectExpressions(abaplint.Expressions.ComponentName)
+      .filter(c => c.getFirstToken().getStart().isAfter(token.getStart()));
     const source = scope && referencesAt(scope, token)
       .find(r => r.referenceType === abaplint.ReferenceType.DataReadReference)?.resolved;
     if (!(source instanceof abaplint.TypedIdentifier)) {
@@ -1228,17 +1247,20 @@ this.CONSTRUCTING = undefined;\n`;
     }
 
     let type: abaplint.AbstractType | undefined = source.getType();
-    let value: any = this.resolveStructuredValue(source, [...path, identifier])?.getValue();
-    for (const c of chain.findDirectExpressions(abaplint.Expressions.ComponentName)) {
+    let value: any = this.resolveStructuredValue(source, path)?.getValue();
+    for (const c of components) {
       const name = c.concatTokens().toUpperCase();
       type = type instanceof abaplint.BasicTypes.StructureType ? type.getComponentByName(name) : undefined;
       value = Object.entries(value ?? {}).find(([key]) => key.toUpperCase() === name)?.[1];
     }
-    if (type instanceof abaplint.BasicTypes.StructureType !== identifier.getType() instanceof abaplint.BasicTypes.StructureType) {
-      return undefined;
-    }
-    value = Traversal.fillValues(Traversal.flatValues(value, type), identifier.getType());
-    return new abaplint.TypedIdentifier(identifier.getToken(), filename, identifier.getType(), identifier.getMeta(), value);
+    return {type, value};
+  }
+
+  /** VALUE ref->const: the value is known without the reference, which can be initial */
+  public setValueBehindReference(chain: abaplint.Nodes.ExpressionNode, name: string): string {
+    const source = this.resolveConstant(chain, this.obj, this.getFilename());
+    return source?.type === undefined ? ""
+      : Traversal.setValues(new abaplint.TypedIdentifier(chain.getFirstToken(), this.getFilename(), source.type, [], source.value), name);
   }
 
   /** the values of the elementary fields in order, a field without a value keeps its position.

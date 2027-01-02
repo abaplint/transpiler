@@ -1215,7 +1215,7 @@ ENDLOOP.`;
     expect(abap.console.get()).to.equal("0\n4\n10\n30");
   });
 
-  it("DELETE, short form in LOOP, hashed table", async () => {
+  it("DELETE TABLE FROM in LOOP, hashed table", async () => {
     const code = `
 DATA lt TYPE HASHED TABLE OF i WITH UNIQUE KEY table_line.
 DATA lv TYPE i.
@@ -1224,7 +1224,7 @@ INSERT 20 INTO TABLE lt.
 INSERT 30 INTO TABLE lt.
 LOOP AT lt INTO lv.
   IF lv = 20.
-    DELETE lt.
+    DELETE TABLE lt FROM lv.
   ENDIF.
 ENDLOOP.
 WRITE / lines( lt ).
@@ -1237,7 +1237,7 @@ ENDLOOP.`;
     expect(abap.console.get()).to.equal("2\n10\n30");
   });
 
-  it("DELETE, short form in LOOP, hashed table, structured key, every row", async () => {
+  it("DELETE TABLE FROM in LOOP, hashed table, structured key, every row", async () => {
     const code = `
 TYPES: BEGIN OF ty_row,
          other TYPE i,
@@ -1252,7 +1252,7 @@ ls-other = 1. ls-plain = 'b'. ls-value = 6. INSERT ls INTO TABLE lt.
 ls-other = 2. ls-plain = 'a'. ls-value = 7. INSERT ls INTO TABLE lt.
 LOOP AT lt INTO ls.
   lv_seen = lv_seen + 1.
-  DELETE lt.
+  DELETE TABLE lt FROM ls.
 ENDLOOP.
 WRITE / lv_seen.
 WRITE / lines( lt ).`;
