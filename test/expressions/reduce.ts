@@ -269,6 +269,181 @@ WRITE / result.`;
     expect(abap.console.get()).to.equal("8");
   });
 
+  it("INDEX INTO, WHERE", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR row IN rows INDEX INTO i WHERE ( v > 1 ) NEXT s = s && |{ i },| ).
+ASSERT result = |2,3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, LET and WHERE", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR row IN rows INDEX INTO i WHERE ( v > 1 ) LET x = i IN NEXT s = s && |{ x },| ).
+ASSERT result = |2,3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, nested FOR", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR outer IN rows INDEX INTO i WHERE ( v > 1 )
+  FOR inner IN rows INDEX INTO j WHERE ( k = 'B' ) NEXT s = s && |{ i * 10 + j },| ).
+ASSERT result = |21,23,31,33,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, field symbol", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR <row> IN rows INDEX INTO i WHERE ( k = 'B' ) NEXT s = s && |{ i },| ).
+ASSERT result = |1,3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, FROM", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR row IN rows INDEX INTO i FROM 2 NEXT s = s && |{ i },| ).
+ASSERT result = |2,3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, FROM, TO and WHERE", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR row IN rows INDEX INTO i FROM 2 TO 3 WHERE ( k = 'B' ) NEXT s = s && |{ i },| ).
+ASSERT result = |3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, sorted table", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE SORTED TABLE OF ty_row WITH NON-UNIQUE KEY k.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR row IN rows INDEX INTO i WHERE ( k = 'B' ) NEXT s = s && |{ i },| ).
+ASSERT result = |2,3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, hashed table", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE HASHED TABLE OF ty_row WITH UNIQUE KEY v.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR row IN rows INDEX INTO i NEXT s = s && |{ i },| ).
+ASSERT result = |0,0,0,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, USING KEY, sorted key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk COMPONENTS k
+  WITH UNIQUE HASHED KEY hk COMPONENTS v.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR row IN rows INDEX INTO i USING KEY sk WHERE ( k = 'B' ) NEXT s = s && |{ i },| ).
+ASSERT result = |2,3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("INDEX INTO, USING KEY, hashed key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk COMPONENTS k
+  WITH UNIQUE HASHED KEY hk COMPONENTS v.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR row IN rows INDEX INTO i USING KEY hk WHERE ( v = 2 ) NEXT s = s && |{ i },| ).
+ASSERT result = |0,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
   it("GROUPS iteration", async () => {
     const code = `
 TYPES: BEGIN OF row_type,
@@ -377,6 +552,63 @@ result = REDUCE string( INIT x = ||
                         FOR GROUPS g OF <r> IN rows WHERE ( k = 'B' ) GROUP BY <r>-k
                         NEXT x = x && g ).
 ASSERT result = |B|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("FOR GROUPS, USING KEY, alias of the primary key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE SORTED TABLE OF ty_row WITH NON-UNIQUE KEY primary_key ALIAS pk COMPONENTS k.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+result = REDUCE string( INIT s = || FOR GROUPS g OF row IN rows USING KEY pk GROUP BY row-k NEXT s = s && |{ g },| ).
+ASSERT result = |A,B,C,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+
+  it("FOR IN GROUP, group ASSIGNING, field symbol member, INDEX INTO and WHERE", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA rows TYPE ty_rows.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+LOOP AT rows ASSIGNING FIELD-SYMBOL(<row>) GROUP BY <row>-k ASSIGNING FIELD-SYMBOL(<group>).
+  result = result && REDUCE i( INIT sum = 0 FOR <member> IN GROUP <group> INDEX INTO idx WHERE ( v > 1 )
+    NEXT sum = sum + <member>-v * 10 + idx ) && |,|.
+ENDLOOP.
+ASSERT result = |33,22,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("FOR IN GROUP of FOR GROUPS, in the same FOR chain", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA rows TYPE ty_rows.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = ||
+  FOR GROUPS g OF r IN rows GROUP BY r-k FOR m IN GROUP g
+  NEXT s = s && g && m-v && |,| ).
+ASSERT result = |B1,B3,A2,|.`;
     const js = await run(code);
     const f = new AsyncFunction("abap", js);
     await f(abap);
