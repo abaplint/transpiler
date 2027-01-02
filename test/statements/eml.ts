@@ -111,6 +111,20 @@ ROLLBACK ENTITIES.`;
     expect(abap.console.get()).to.equal("0");
   });
 
+  it("COMMIT ENTITIES BEGIN ... END is refused, it is one commit and not two", async () => {
+    const js = await run(`
+COMMIT ENTITIES BEGIN.
+COMMIT ENTITIES END.`);
+    const f = new AsyncFunction("abap", js);
+    try {
+      await f(abap);
+      expect.fail("expected an error");
+    } catch (e) {
+      expect(String(e)).to.contain("CommitEntities BEGIN, not supported, transpiler");
+    }
+    expect(kernel.calls.length).to.equal(0);
+  });
+
   it("says which kernel class is missing", async () => {
     delete abap.Classes["KERNEL_RAP_EML"];
     const js = await run(`ROLLBACK ENTITIES.`);
