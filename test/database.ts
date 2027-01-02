@@ -101,7 +101,8 @@ const tabl_zdbw = `<?xml version="1.0" encoding="utf-8"?>
  </asx:abap>
 </abapGit>`;
 
-function tablXml(name: string, fields: {name: string, key?: boolean, type: "CHAR" | "DATS" | "NUMC", leng: number}[],
+function tablXml(name: string, fields: {name: string, key?: boolean, type: "CHAR" | "DATS" | "NUMC" | "DEC", leng: number,
+                                          decimals?: number}[],
                  options?: {changeLogging?: boolean}) {
   const dd09l = options?.changeLogging === true ? `
    <DD09L>
@@ -112,14 +113,15 @@ function tablXml(name: string, fields: {name: string, key?: boolean, type: "CHAR
     <PROTOKOLL>X</PROTOKOLL>
     <BUFALLOW>N</BUFALLOW>
    </DD09L>` : "";
-  const inttype = {CHAR: "C", DATS: "D", NUMC: "N"};
+  const inttype = {CHAR: "C", DATS: "D", NUMC: "N", DEC: "P"};
   const dd03p = fields.map(f => `
     <DD03P>
      <FIELDNAME>${f.name}</FIELDNAME>${f.key === true ? "\n     <KEYFLAG>X</KEYFLAG>" : ""}
      <INTTYPE>${inttype[f.type]}</INTTYPE>
      <INTLEN>${String(f.leng * 2).padStart(6, "0")}</INTLEN>${f.key === true ? "\n     <NOTNULL>X</NOTNULL>" : ""}
      <DATATYPE>${f.type}</DATATYPE>
-     <LENG>${String(f.leng).padStart(6, "0")}</LENG>
+     <LENG>${String(f.leng).padStart(6, "0")}</LENG>${f.decimals ? `
+     <DECIMALS>${String(f.decimals).padStart(6, "0")}</DECIMALS>` : ""}
     </DD03P>`).join("");
   return `<?xml version="1.0" encoding="utf-8"?>
 <abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0">
@@ -167,6 +169,12 @@ const tabl_zsel_cond = tablXml("ZSEL_COND", [
   {name: "CREATED", type: "NUMC", leng: 14},
   {name: "CONDTYPE", type: "CHAR", leng: 4},
   {name: "TABNO", type: "CHAR", leng: 3},
+]);
+
+const tabl_zpacked = tablXml("ZPACKED", [
+  {name: "ID", key: true, type: "DEC", leng: 21, decimals: 7},
+  {name: "AMOUNT", type: "DEC", leng: 31, decimals: 2},
+  {name: "WHOLE", type: "DEC", leng: 21},
 ]);
 
 // two transparent tables for the SELECT loops over a join: a head with an
@@ -1840,6 +1848,97 @@ WRITE / lv_n.`;
       {filename: "zdbw.tabl.xml", contents: tabl_zdbw}];
     await runAllDatabases(abap, files, () => {
       expect(abap.console.get().trimEnd()).to.equal("4\n1\n0\n1");
+    });
+  });
+
+  // SQLite stores a DECIMAL as a binary float, it cannot hold these
+  it("packed numbers beyond the digits of a float are written, compared and read exactly", async () => {
+    const code = `
+DATA ls TYPE zpacked.
+DATA ls_read TYPE zpacked.
+DATA lt TYPE STANDARD TABLE OF zpacked WITH DEFAULT KEY.
+DATA lv_n TYPE i.
+FIELD-SYMBOLS <amount> TYPE zpacked-amount.
+ls-id = '20261227154223.1234567'.
+ls-amount = '12345678901234567890.12'.
+ls-whole = '-123456789012345678901'.
+INSERT zpacked FROM ls.
+SELECT SINGLE * FROM zpacked INTO ls_read WHERE id = ls-id.
+WRITE / |{ ls_read-id } { ls_read-amount } { ls_read-whole }|.
+
+ls-amount = '22345678901234567890.13'.
+UPDATE zpacked FROM ls.
+WRITE / sy-dbcnt.
+SELECT SINGLE * FROM zpacked INTO ls_read WHERE amount = ls-amount.
+WRITE / |{ ls_read-amount }|.
+
+ls-amount = '32345678901234567890.14'.
+MODIFY zpacked FROM ls.
+WRITE / sy-dbcnt.
+SELECT SINGLE * FROM zpacked WHERE amount = @ls-amount INTO @ls_read.
+WRITE / |{ ls_read-amount }|.
+
+ls-amount = '-42345678901234567890.15'.
+UPDATE zpacked SET amount = ls-amount WHERE id = ls-id.
+WRITE / sy-dbcnt.
+ASSIGN ls-amount TO <amount>.
+SELECT SINGLE * FROM zpacked INTO ls_read WHERE amount = <amount>.
+WRITE / |{ ls_read-amount }|.
+
+APPEND ls TO lt.
+CLEAR ls_read.
+SELECT * FROM zpacked INTO TABLE lt FOR ALL ENTRIES IN lt WHERE amount = lt-amount.
+WRITE / lines( lt ).
+
+DELETE zpacked FROM TABLE lt.
+WRITE / sy-dbcnt.
+SELECT COUNT(*) FROM zpacked INTO lv_n.
+WRITE / lv_n.`;
+    const files = [
+      {filename: "zfoobar_database.prog.abap", contents: code},
+      {filename: "zpacked.tabl.xml", contents: tabl_zpacked}];
+    await runAllDatabases(abap, files, () => {
+      expect(abap.console.get()).to.equal([
+        "20261227154223.1234567 12345678901234567890.12 -123456789012345678901",
+        "1", "22345678901234567890.13",
+        "1", "32345678901234567890.14",
+        "1", "-42345678901234567890.15",
+        "1", "1", "0"].join("\n"));
+    }, {sqlite: false});
+  });
+
+  it("packed numbers with few digits, FOR ALL ENTRIES over an elementary table and a ranges table", async () => {
+    const code = `
+DATA ls TYPE zpacked.
+DATA lt TYPE STANDARD TABLE OF zpacked WITH DEFAULT KEY.
+DATA ids TYPE STANDARD TABLE OF zpacked-id WITH DEFAULT KEY.
+DATA range TYPE RANGE OF zpacked-amount.
+DATA range_row LIKE LINE OF range.
+ls-id = '1.5'.
+ls-amount = '100.50'.
+INSERT zpacked FROM ls.
+ls-id = '2'.
+ls-amount = '-0.25'.
+INSERT zpacked FROM ls.
+APPEND ls-id TO ids.
+SELECT * FROM zpacked INTO TABLE lt FOR ALL ENTRIES IN ids WHERE id = ids-table_line.
+LOOP AT lt INTO ls.
+  WRITE / |{ ls-id } { ls-amount }|.
+ENDLOOP.
+range_row-sign = 'I'.
+range_row-option = 'BT'.
+range_row-low = '100'.
+range_row-high = '100.5'.
+APPEND range_row TO range.
+SELECT * FROM zpacked INTO TABLE lt WHERE amount IN range.
+LOOP AT lt INTO ls.
+  WRITE / |{ ls-id } { ls-amount }|.
+ENDLOOP.`;
+    const files = [
+      {filename: "zfoobar_database.prog.abap", contents: code},
+      {filename: "zpacked.tabl.xml", contents: tabl_zpacked}];
+    await runAllDatabases(abap, files, () => {
+      expect(abap.console.get()).to.equal("2.0000000 -0.25\n1.5000000 100.50");
     });
   });
 

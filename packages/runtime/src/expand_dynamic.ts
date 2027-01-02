@@ -43,7 +43,7 @@ export function expandDynamic(input: DynamicCondition, evaluate: (name: string) 
         }
       }
       const prefix = field !== undefined ? field + " IN" : "";
-      return prefix + " '" + sqlEscape(value.get()) + "'";
+      return prefix + " '" + sqlEscape(value) + "'";
     });
 
 //    console.dir(code);

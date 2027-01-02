@@ -170,7 +170,8 @@ export class SelectTranspiler implements IStatementTranspiler {
       const bindRow = (text: string) => text
         // the row reference follows a blank, or the parenthesis of abap.sqlEscape(
         .replace(new RegExp("([ (])" + escapeRegExp(faeTranspiled!), "g"), "$1" + unique)
-        .replace(unique + ".get().table_line.get()", unique + ".get()");  // there can be only one?
+        .replace(unique + ".get().table_line.get()", unique + ".get()")  // there can be only one?
+        .replace(unique + ".get().table_line)", unique + ")");
       select = bindRow(select);
       const where = bindRow(whereClause);
 

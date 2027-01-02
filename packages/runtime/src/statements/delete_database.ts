@@ -49,7 +49,7 @@ export async function deleteDatabase(table: string | ICharacter, options: IDelet
       if (keys !== undefined && keys.length > 0 && keys.includes(k.toUpperCase()) === false) {
         continue;
       }
-      const str = `"${k.toLowerCase()}"` + " = " + toValue(structure[k].get());
+      const str = `"${k.toLowerCase()}"` + " = " + toValue(structure[k]);
       where.push(str);
     }
     if (where.length === 0) {

@@ -1,15 +1,21 @@
 import {Context} from "../context";
 import {buildDbTableName} from "../prefix";
-import {String, Structure, Table} from "../types";
+import {Packed, String, Structure, Table} from "../types";
 import {ICharacter} from "../types/_character";
 import {ABAP} from "..";
+import {sqlValue} from "../sql_value";
 import {throwErrorWithParameters} from "../throw_error";
 import {isChangeLogged, writeChangeLog} from "../change_log";
 
 declare const abap: ABAP;
 
-export function toValue(value: any) {
-  if (typeof value === "string") {
+/** field: a data object, or its value */
+export function toValue(field: any) {
+  const value = sqlValue(field);
+  if (field instanceof Packed) {
+    // a number, not quoted
+    return value;
+  } else if (typeof value === "string") {
     // postgres requires ' for values
     return "'" + value.replace(/'/g, "''") + "'";
 //    return '"' + value.replace(/"/g, "\"\"") + '"';
@@ -65,7 +71,7 @@ export async function insertDatabase(table: string | ICharacter, options: IInser
     }
 
     columns.push(k);
-    values.push(toValue(field.get()));
+    values.push(toValue(field));
   }
 
   if (typeof table !== "string") {
