@@ -83,6 +83,7 @@ export class Transpiler {
     };
 
     const cdsMetadata = new CDSMetadata(reg);
+    const skipped = new Map<string, number>();
     progress?.set(reg.getObjectCount().total, "Building");
     for (const obj of reg.getObjects()) {
       await progress?.tick("Building, " + obj.getName());
@@ -118,9 +119,13 @@ export class Transpiler {
         output.objects.push(...new HandleW3MI(layout).runObject(obj, reg));
       } else if (obj instanceof abaplint.Objects.MessageClass) {
         output.objects.push(...new HandleMSAG().runObject(obj, reg));
+      } else {
+        const type = obj.getType().toUpperCase();
+        skipped.set(type, (skipped.get(type) ?? 0) + 1);
       }
     }
 
+    this.reportUnsupportedObjectTypes(skipped);
     output.initializationScript = new Initialization(layout).script(reg, dbSetup, this.options, false);
     output.initializationScript2 = new Initialization(layout).script(reg, dbSetup, this.options, true);
 
@@ -131,6 +136,22 @@ export class Transpiler {
       output.objects = this.mergeDDIC(reg, layout, output.objects);
     }
     return output;
+  }
+
+  private reportUnsupportedObjectTypes(skipped: ReadonlyMap<string, number>): void {
+    const rows = [...skipped.entries()].sort(([a], [b]) => a.localeCompare(b));
+    if (rows.length === 0) {
+      return;
+    }
+
+    const messages = rows.map(([type, count]) =>
+      `Unsupported object type ${type}: ${count} object${count === 1 ? "" : "s"} skipped`);
+    if (this.options?.errorOnUnsupportedObjectType === true) {
+      throw new Error(messages.join("\n"));
+    }
+    for (const message of messages) {
+      console.warn("Warning: " + message);
+    }
   }
 
   /** One module per output folder with all its DDIC definitions, which the initialization
@@ -179,8 +200,20 @@ export class Transpiler {
         i.getMessage() + ", " +
         i.getFilename() + ":" +
         i.getStart().getRow());
-      throw new Error(messages.join("\n"));
+      throw new TranspilerValidationError(messages.join("\n"), issues);
     }
   }
 
+}
+
+/** Thrown by Transpiler.run() when the registry does not validate. The message
+ * is every issue formatted as "key, text, filename:row", one per line; the
+ * issues themselves are kept so a host can show them without parsing the text. */
+export class TranspilerValidationError extends Error {
+  public readonly issues: readonly abaplint.Issue[];
+
+  public constructor(message: string, issues: readonly abaplint.Issue[]) {
+    super(message);
+    this.issues = issues;
+  }
 }

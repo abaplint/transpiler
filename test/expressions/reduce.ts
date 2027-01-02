@@ -328,4 +328,58 @@ ASSERT result = |Y,y,x,|.`;
     await f(abap);
   });
 
+  it("GROUPS iteration, WHERE", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+DATA rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT x = ||
+                        FOR GROUPS g OF r IN rows WHERE ( v > 1 ) GROUP BY r-k
+                        NEXT x = x && g ).
+ASSERT result = |AB|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("GROUPS iteration, WHERE without hit", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+DATA rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT x = ||
+                        FOR GROUPS g OF r IN rows WHERE ( v > 9 ) GROUP BY r-k
+                        NEXT x = x && g ).
+ASSERT result = ||.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("GROUPS iteration, WHERE, field symbol member", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+DATA rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT x = ||
+                        FOR GROUPS g OF <r> IN rows WHERE ( k = 'B' ) GROUP BY <r>-k
+                        NEXT x = x && g ).
+ASSERT result = |B|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });

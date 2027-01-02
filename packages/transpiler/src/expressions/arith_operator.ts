@@ -30,9 +30,11 @@ export class ArithOperatorTranspiler implements IExpressionTranspiler {
         return new Chunk().append("abap.operators.bitor", node, traversal);
       case "BIT-XOR":
         return new Chunk().append("abap.operators.bitxor", node, traversal);
-      default:
-        console.dir(search);
-        return new Chunk().append(".ArithOperatorUnknown", node, traversal);
+      default: {
+        // called with the operands, like the operators above
+        const message = JSON.stringify(`Operator "${search}", not supported, transpiler`);
+        return new Chunk().append(`(() => { throw new Error(${message}); })`, node, traversal);
+      }
     }
   }
 

@@ -1,6 +1,6 @@
 import {binarySearchFrom, binarySearchTo} from "../binary_search";
 import {eq, lt} from "../compare";
-import {Character, FieldSymbol, HashedTable, Hex, Integer, ITableKey, Numc, String as AString,
+import {Character, FieldSymbol, HashedTable, Hex, Integer8, ITableKey, Numc, String as AString,
   secondaryKeyName, Structure, Table, TableAccessType} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
@@ -15,10 +15,16 @@ export interface ILoopOptions {
   where?: (i: any) => Promise<boolean>,
   atLast?: (last: boolean) => void,
   usingKey?: string,
-  from?: Integer,
-  to?: Integer,
+  from?: INumeric | Integer8 | FieldSymbol,
+  to?: INumeric | Integer8 | FieldSymbol,
   topEquals?: topType,
   dynamicWhere?: {condition: string, evaluate: (name: string) => FieldSymbol | undefined},
+}
+
+/** the value of a FROM or TO, an int8 holds a bigint, which cannot be mixed with the number of a row */
+function boundValue(bound: INumeric | Integer8 | FieldSymbol): number {
+  const value = bound.get();
+  return typeof value === "bigint" ? Number(value) : value;
 }
 
 function determineFromTo(array: readonly any[], topEquals: topType | undefined, key: ITableKey): { from: any; to: any; } {
@@ -128,8 +134,10 @@ export async function* loop(table: Table | HashedTable | FieldSymbol | undefined
     return;
   }
 
-  let loopFrom = options?.from && options?.from.get() > 0 ? options.from.get() - 1 : 0;
-  let loopTo = options?.to && options.to.get() < length ? options.to.get() : length;
+  const fromValue = options?.from ? boundValue(options.from) : 0;
+  const toValue = options?.to ? boundValue(options.to) : length;
+  let loopFrom = fromValue > 0 ? fromValue - 1 : 0;
+  let loopTo = Math.min(toValue, length);
 
   let array: any[];
   let block: ((row: any) => number) | undefined = undefined;
@@ -140,7 +148,8 @@ export async function* loop(table: Table | HashedTable | FieldSymbol | undefined
     array = table.getSecondaryIndex(usingKey);
 
     const {from, to} = determineFromTo(array, options?.topEquals, table.getKeyByName(usingKey)!);
-    loopFrom = Math.max(loopFrom, from) - 1;
+    // loopFrom is a javascript index, from is a row number
+    loopFrom = Math.max(loopFrom, from - 1);
     loopTo = Math.min(loopTo, to);
   } else {
     array = table.array();
@@ -222,7 +231,7 @@ export async function* loop(table: Table | HashedTable | FieldSymbol | undefined
         loopController.loopTo = array.length;
       } else if (options?.to !== undefined && usingKey === undefined) {
         // TO is read again in every pass: a change of it inside the loop counts
-        loopController.loopTo = Math.min(options.to.get(), array.length);
+        loopController.loopTo = Math.min(boundValue(options.to), array.length);
       }
     }
   } finally {

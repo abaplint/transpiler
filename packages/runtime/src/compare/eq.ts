@@ -292,6 +292,13 @@ export function eq(
     r = right;
   }
 
+  // compared with a number, d is the number of days and t the number of seconds, as in a move
+  if ((typeof r === "number" || right instanceof Float) && (left instanceof Date || left instanceof Time)) {
+    l = left.getNumeric();
+  } else if ((typeof l === "number" || left instanceof Float) && (right instanceof Date || right instanceof Time)) {
+    r = right.getNumeric();
+  }
+
   if ((right instanceof Hex || right instanceof HexUInt8) && typeof l === "number") {
     // todo, handle this case earlier
     r = parseInt(right.get(), 16);

@@ -84,22 +84,26 @@ export class ABAPRegExp {
 
     ret = ret.replace("[[:space:]]", "\\s");
 
-    // buffer anchors, note that the "m" flag is set, so ^ and $ cannot be used
+    return ABAPRegExp.convertAnchors(ret, "\\n*");
+  }
+
+  /** The buffer anchors \A, \z and \Z, trailing is what \Z skips before the end, by default
+   * what PCRE takes in ABAP: at most one newline, which is \r\n, \r or \n */
+  public static convertAnchors(input: string, trailing = "(?:\\r\\n?|\\n)?"): string {
+    // note that the "m" flag can be set, so ^ and $ cannot be used
     // https://help.sap.com/doc/abapdocu_750_index_htm/7.50/en-US/abenregex_search.htm
-    ret = ret.replace(/\\[\s\S]/g, (m) => {
+    return input.replace(/\\[\s\S]/g, (m) => {
       switch (m) {
         case "\\A":
           return "(?<![\\s\\S])";
         case "\\z":
           return "(?![\\s\\S])";
         case "\\Z":
-          return "(?=\\n*(?![\\s\\S]))";
+          return "(?=" + trailing + "(?![\\s\\S]))";
         default:
           return m;
       }
     });
-
-    return ret;
   }
 
   /** JavaScript has no possessive quantifiers (a++, a*+, a?+, a{2,}+) and no atomic groups ((?>…)). Both are

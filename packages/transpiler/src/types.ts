@@ -54,6 +54,8 @@ export enum UnknownTypesEnum {
 export interface ITranspilerOptions {
   /** ignore syntax check, used for internal testing */
   ignoreSyntaxCheck?: boolean;
+  /** fail when an object type has no transpiler support, instead of warning and skipping it */
+  errorOnUnsupportedObjectType?: boolean;
   /** adds common js modules */
   addCommonJS?: boolean;
   /** adds filenames as comments in the output js */

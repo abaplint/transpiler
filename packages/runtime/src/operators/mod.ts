@@ -5,7 +5,7 @@ import {INumeric} from "../types/_numeric";
 import {parseOperand} from "./_parse";
 import {asFloat, int8Value, int8ZeroDivisor, isFloatWithInteger8} from "./_float_integer8";
 import {packedCalculation} from "./_packed";
-import {checkDivisor, isPackedCalculation, packedDecimals, packedResult, toDecimal} from "./_decfloat";
+import {checkDivisor, isPackedCalculation, packedDecimals, packedResult, toDecimal, textOperands} from "./_decfloat";
 import {modDecimal} from "../types/_decimal";
 
 export function mod(left: INumeric | ICharacter | string | Integer8 | number, right: INumeric | Integer8 | ICharacter | string | number) {
@@ -38,6 +38,11 @@ export function mod(left: INumeric | ICharacter | string | Integer8 | number, ri
       val = val + a;
     }
     return new Integer8().set(val);
+  }
+
+  const text = textOperands(left, right);
+  if (text !== undefined) {
+    return packedResult(checkDivisor(text.left, text.right) ? modDecimal(text.left, text.right) : text.right, 0);
   }
 
   const l = parseOperand(left);

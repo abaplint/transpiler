@@ -9,7 +9,7 @@ export class ComponentCompareTranspiler implements IExpressionTranspiler {
   public transpile(node: Nodes.ExpressionNode, traversal: Traversal): Chunk {
 
     const concat = node.concatTokens().toUpperCase();
-    const pre = concat.startsWith("NOT") ? "!" : "";
+    const pre = concat.startsWith("NOT ") ? "!" : "";
     const componentExpression = node.findDirectExpression(Expressions.ComponentChainSimple);
     if (componentExpression === undefined) {
       throw new Error("unexpected, ComponentCompareTranspiler");
@@ -22,7 +22,7 @@ export class ComponentCompareTranspiler implements IExpressionTranspiler {
       return new Chunk(`(I) => {return ${pre}abap.compare.${compare}(${component}, ${source});}`);
     }
 
-    if ((concat.startsWith("NOT") && concat.endsWith("IS INITIAL"))
+    if ((concat.startsWith("NOT ") && concat.endsWith("IS INITIAL"))
         || concat.endsWith("IS NOT INITIAL")) {
       return new Chunk(`(I) => {return abap.compare.initial(${component}) === false;}`);
     } else if (concat.endsWith("IS INITIAL")) {
@@ -37,14 +37,14 @@ export class ComponentCompareTranspiler implements IExpressionTranspiler {
       return new Chunk(`(I) => {return !abap.compare.in(${component}, ${source});}`);
     }
 
-    if ((concat.startsWith("NOT") && concat.endsWith("IS BOUND"))
+    if ((concat.startsWith("NOT ") && concat.endsWith("IS BOUND"))
         || concat.endsWith("IS NOT BOUND")) {
       return new Chunk(`(I) => {return abap.compare.initial(${component});}`);
     } else if (concat.endsWith("IS BOUND")) {
       return new Chunk(`(I) => {return abap.compare.initial(${component}) === false;}`);
     }
 
-    if ((concat.startsWith("NOT") && concat.endsWith("IS ASSIGNED"))
+    if ((concat.startsWith("NOT ") && concat.endsWith("IS ASSIGNED"))
         || concat.endsWith("IS NOT ASSIGNED")) {
       return new Chunk(`(I) => {return abap.compare.assigned(${component}) === false;}`);
     } else if (concat.endsWith("IS ASSIGNED")) {

@@ -872,6 +872,150 @@ ENDLOOP.`;
     expect(abap.console.get()).to.equal("fooX\nbarX");
   });
 
+  it("VALUE, FOR GROUPS, WHERE", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+DATA rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA ks TYPE STANDARD TABLE OF ty_row-k WITH EMPTY KEY.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+ks = VALUE #( FOR GROUPS g OF r IN rows WHERE ( v > 1 ) GROUP BY r-k ( g ) ).
+ASSERT concat_lines_of( ks ) = 'AB'.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR GROUPS, WHERE without hit", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+DATA rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA ks TYPE STANDARD TABLE OF ty_row-k WITH EMPTY KEY.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+ks = VALUE #( FOR GROUPS g OF r IN rows WHERE ( v > 9 ) GROUP BY r-k ( g ) ).
+ASSERT lines( ks ) = 0.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR GROUPS, WHERE, field symbol member", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+DATA rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA ks TYPE STANDARD TABLE OF ty_row-k WITH EMPTY KEY.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+ks = VALUE #( FOR GROUPS g OF <r> IN rows WHERE ( v > 1 ) GROUP BY <r>-k ( g ) ).
+ASSERT concat_lines_of( ks ) = 'AB'.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR GROUPS, FROM", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+DATA rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA ks TYPE STANDARD TABLE OF ty_row-k WITH EMPTY KEY.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+ks = VALUE #( FOR GROUPS g OF r IN rows FROM 2 GROUP BY r-k ( g ) ).
+ASSERT concat_lines_of( ks ) = 'AB'.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR GROUPS, TO", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+DATA rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA ks TYPE STANDARD TABLE OF ty_row-k WITH EMPTY KEY.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+ks = VALUE #( FOR GROUPS g OF r IN rows TO 1 GROUP BY r-k ( g ) ).
+ASSERT concat_lines_of( ks ) = 'B'.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR GROUPS, FROM, TO and WHERE", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+DATA rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA ks TYPE STANDARD TABLE OF ty_row-k WITH EMPTY KEY.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+ks = VALUE #( FOR GROUPS g OF r IN rows FROM 2 TO 3 WHERE ( k = 'B' ) GROUP BY r-k ( g ) ).
+ASSERT concat_lines_of( ks ) = 'B'.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR GROUPS, USING KEY", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+DATA rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk COMPONENTS k.
+DATA ks TYPE STANDARD TABLE OF ty_row-k WITH EMPTY KEY.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+ks = VALUE #( FOR GROUPS g OF r IN rows USING KEY sk GROUP BY r-k ( g ) ).
+ASSERT concat_lines_of( ks ) = 'AB'.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR GROUPS, WHERE with an instance attribute", async () => {
+    const code = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    METHODS run.
+  PRIVATE SECTION.
+    DATA n TYPE i VALUE 1.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    TYPES: BEGIN OF ty_row,
+             k TYPE c LENGTH 1,
+             v TYPE i,
+           END OF ty_row.
+    DATA rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+    DATA ks TYPE STANDARD TABLE OF ty_row-k WITH EMPTY KEY.
+    rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+    ks = VALUE #( FOR GROUPS g OF r IN rows WHERE ( v > n ) GROUP BY r-k ( g ) ).
+    ASSERT concat_lines_of( ks ) = 'AB'.
+  ENDMETHOD.
+ENDCLASS.
+
+START-OF-SELECTION.
+  DATA lo TYPE REF TO lcl.
+  CREATE OBJECT lo.
+  lo->run( ).`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
   it("VALUE, nested VALUE # for structure component in table row", async () => {
     const code = `
 TYPES: BEGIN OF ty_inner,

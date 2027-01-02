@@ -74,7 +74,16 @@ export class Integer8 {
         this.value = 0n;
         throwError("CX_SY_CONVERSION_NO_NUMBER");
       }
-      this.value = BigInt(value);
+      // Round the magnitude from the first fractional digit, keeping the whole part exact.
+      const point = value.indexOf(".");
+      if (point === -1) {
+        this.value = BigInt(value);
+      } else {
+        this.value = BigInt(value.substring(0, point));
+        if (value.charAt(point + 1) >= "5") {
+          this.value += value.trimStart().startsWith("-") ? -1n : 1n;
+        }
+      }
     } else if (value instanceof Date) {
 // d is converted to the number of days since 01.01.0001, not the YYYYMMDD digits
       this.value = BigInt(value.getNumeric());
