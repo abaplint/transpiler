@@ -4339,6 +4339,90 @@ ENDCLASS.`;
       expect(cons.split("\n")[0]).to.equal("exit 1");
       expect(cons).to.include("no test method matches --filter");
     });
+
+    const readJson = () => JSON.parse(fs.readFileSync(path.join(outputFolder, "result.json"), "utf-8"));
+
+    it("runner-args-7, json writes the result of every test method, the printed text is unchanged", async () => {
+      const text = await dumpNrun(files, false, false, ["--keep-going"]);
+      const cons = await dumpNrun(files, false, false, ["--keep-going", "--json", path.join(outputFolder, "result.json")]);
+      expect(cons).to.equal(text);
+      const result = readJson();
+      expect(result.totals).to.deep.equal({passed: 2, failed: 1, skipped: 0, error: 0});
+      expect(result.tests.map((t: any) => t.object + ":" + t.class + "->" + t.method + "=" + t.status)).to.deep.equal([
+        "ZCL_CLIENT:ltcl_test->test01=passed",
+        "ZCL_CLIENT:ltcl_test->test02=failed",
+        "ZCL_CLIENT:ltcl_test->test03=passed"]);
+      expect(result.tests[1].message).to.equal("ASSERTION_FAILED");
+      expect(result.tests[0].message).to.equal(undefined);
+      expect(result.tests[0].durationMs).to.be.a("number");
+    });
+
+    it("runner-args-8, json is written when the first failing test ends the run", async () => {
+      const cons = await dumpNrun(files, false, false, ["--json", path.join(outputFolder, "result.json")]);
+      expect(cons.split("\n")[0]).to.equal("exit 1");
+      const result = readJson();
+      expect(result.totals).to.deep.equal({passed: 1, failed: 1, skipped: 0, error: 0});
+      expect(result.tests.map((t: any) => t.method + "=" + t.status)).to.deep.equal(["test01=passed", "test02=failed"]);
+    });
+
+    it("runner-args-9, json lists skipped test methods", async () => {
+      const cons = await dumpNrun(files, false, false, ["--only-critical", "--json", path.join(outputFolder, "result.json")]);
+      expect(cons.split("\n")[0]).to.equal("exit 0");
+      const result = readJson();
+      expect(result.totals).to.deep.equal({passed: 0, failed: 0, skipped: 3, error: 0});
+      expect(result.tests[0].message).to.equal("skipped due to risk level HARMLESS");
+    });
+
+    it("runner-args-10, json reports a failing setup or class_setup as error of the fixture", async () => {
+      const fixtures = `
+    CLASS ltcl_setup DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+      PRIVATE SECTION.
+        METHODS setup.
+        METHODS test01 FOR TESTING.
+    ENDCLASS.
+    CLASS ltcl_setup IMPLEMENTATION.
+      METHOD setup.
+        ASSERT 1 = 2.
+      ENDMETHOD.
+      METHOD test01.
+        WRITE / 'one'.
+      ENDMETHOD.
+    ENDCLASS.
+    CLASS ltcl_class_setup DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+      PRIVATE SECTION.
+        CLASS-METHODS class_setup.
+        METHODS test01 FOR TESTING.
+        METHODS test02 FOR TESTING.
+    ENDCLASS.
+    CLASS ltcl_class_setup IMPLEMENTATION.
+      METHOD class_setup.
+        ASSERT 1 = 2.
+      ENDMETHOD.
+      METHOD test01.
+        WRITE / 'one'.
+      ENDMETHOD.
+      METHOD test02.
+        WRITE / 'two'.
+      ENDMETHOD.
+    ENDCLASS.`;
+      const cons = await dumpNrun([
+        {filename: "zcl_client.clas.abap", contents: clas},
+        {filename: "zcl_client.clas.testclasses.abap", contents: fixtures},
+      ], false, false, ["--keep-going", "--json", path.join(outputFolder, "result.json")]);
+      expect(cons.split("\n")[0]).to.equal("exit 1");
+      const result = readJson();
+      expect(result.totals).to.deep.equal({passed: 0, failed: 0, skipped: 0, error: 3});
+      expect(result.tests.map((t: any) => t.class + "->" + t.method + "=" + t.status + ":" + t.fixture + ":" + t.message)).to.deep.equal([
+        "ltcl_setup->test01=error:setup:ASSERTION_FAILED",
+        "ltcl_class_setup->test01=error:class_setup:ASSERTION_FAILED",
+        "ltcl_class_setup->test02=error:class_setup:ASSERTION_FAILED"]);
+    });
+
+    it("runner-args-11, json without a file name is an error", async () => {
+      const cons = await dumpNrun(files, false, false, ["--json"]);
+      expect(cons.split("\n")[0]).to.equal("exit 1");
+      expect(cons).to.include("--json needs a file name");
+    });
   });
 
   it("test-85", async () => {
