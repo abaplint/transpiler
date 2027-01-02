@@ -8,11 +8,12 @@ import {EMLWalker, KERNEL_RAP_EML, abapString, emitCalls, unsupportedAddition} f
  *
  * lowered to KERNEL_RAP_EML.commit with the behavior definition of
  * RESPONSE OF and the targets named; the kernel sets sy-subrc. Not
- * lowered: IN SIMULATION MODE. */
+ * lowered: IN SIMULATION MODE, and the long form BEGIN ... END, which is
+ * one commit in two statements. */
 export class CommitEntitiesTranspiler implements IStatementTranspiler {
 
   public transpile(node: abaplint.Nodes.StatementNode, traversal: Traversal): Chunk {
-    const unsupported = unsupportedAddition(node, ["SIMULATION"]);
+    const unsupported = unsupportedAddition(node, ["SIMULATION", "BEGIN", "END"]);
     if (unsupported !== undefined) {
       return new Chunk(`throw new Error("CommitEntities ${unsupported}, not supported, transpiler");`);
     }
