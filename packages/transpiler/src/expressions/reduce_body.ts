@@ -7,6 +7,7 @@ import {FieldSymbolTranspiler} from "../statements";
 import {SourceFieldSymbolTranspiler} from "./source_field_symbol";
 import {UniqueIdentifier} from "../unique_identifier";
 import {ForGroupsTranspiler} from "./for_groups";
+import {GroupLoops} from "../group_loops";
 
 interface LoopDescriptor {
   beforeLoop: string[];
@@ -79,7 +80,8 @@ export class ReduceBodyTranspiler {
     if (sourceNode === undefined) {
       throw new Error("ReduceBodyTranspiler FOR missing source, " + body.concatTokens());
     }
-    const loopSource = traversal.traverse(sourceNode).getCode();
+    const groupEntry = GroupLoops.findForEntry(forExpression);
+    const loopSource = groupEntry ?? traversal.traverse(sourceNode).getCode();
     const options: string[] = [];
 
     const whereNode = forExpression.findDirectExpression(Expressions.ComponentCond);
@@ -130,7 +132,7 @@ export class ReduceBodyTranspiler {
     const opts = options.length === 0 ? "" : `, {${options.join(", ")}}`;
     return {
       beforeLoop: [],
-      open: `for await (const ${unique} of abap.statements.loop(${loopSource}${opts})) {`,
+      open: `for await (const ${unique} of abap.statements.${groupEntry ? "loopGroup" : "loop"}(${loopSource}${opts})) {`,
       preBody,
       postBody,
       close: "}",

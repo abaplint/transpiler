@@ -9,6 +9,8 @@ import {FieldSymbolTranspiler} from "../statements";
 import {SourceFieldSymbolTranspiler} from "./source_field_symbol";
 import {LetTranspiler} from "./let";
 import {ForGroupsTranspiler} from "./for_groups";
+import {GroupLoops} from "../group_loops";
+import {UniqueIdentifier} from "../unique_identifier";
 
 export class ValueBodyTranspiler {
 
@@ -124,7 +126,6 @@ export class ValueBodyTranspiler {
     const chunk = new Chunk();
     const preLoopDecls: string[] = outerLetCode === undefined ? [] : [outerLetCode];
     const descriptors: LoopDescriptor[] = [];
-    let uniqueCounter = 1;
 
     for (const child of forNodes) {
       const loop = child.findDirectExpression(Expressions.InlineLoopDefinition);
@@ -169,7 +170,7 @@ export class ValueBodyTranspiler {
         let targetDeclare = "";
         let targetAction: string;
         const fs = loop.findDirectExpression(Expressions.TargetFieldSymbol);
-        const uniqueName = `unique${uniqueCounter++}`;
+        const uniqueName = UniqueIdentifier.get();
         if (fs) {
           targetDeclare = new FieldSymbolTranspiler().transpile(fs, traversal).getCode();
           const targetName = new SourceFieldSymbolTranspiler().transpile(fs, traversal).getCode();
@@ -192,7 +193,8 @@ export class ValueBodyTranspiler {
           preBodyStatements.push(targetAction);
         }
 
-        const source = traversal.traverse(loop.findDirectExpression(Expressions.Source)).getCode();
+        const groupEntry = GroupLoops.findForEntry(child);
+        const source = groupEntry ?? traversal.traverse(loop.findDirectExpression(Expressions.Source)).getCode();
 
         if (targetDeclare !== "") {
           preLoopDecls.push(targetDeclare);
@@ -200,7 +202,7 @@ export class ValueBodyTranspiler {
 
         const descriptor: LoopDescriptor = {
           beforeLoop: [],
-          open: `for await (const ${uniqueName} of abap.statements.loop(${source}${opts})) {`,
+          open: `for await (const ${uniqueName} of abap.statements.${groupEntry ? "loopGroup" : "loop"}(${source}${opts})) {`,
           preBody: preBodyStatements,
           postBody: [],
           close: "}",
