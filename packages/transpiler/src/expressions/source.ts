@@ -4,6 +4,7 @@ import {Chunk} from "../chunk";
 import {ConstantTranspiler} from "./constant";
 import {CorrespondingBodyTranspiler} from "./corresponding_body";
 import {FilterBodyTranspiler} from "./filter_body";
+import {GroupLoops} from "../group_loops";
 import {IExpressionTranspiler} from "./_expression_transpiler";
 import {ReduceBodyTranspiler} from "./reduce_body";
 import {Traversal} from "../traversal";
@@ -225,7 +226,7 @@ export class SourceTranspiler implements IExpressionTranspiler {
         }
         const valueBody = node.findDirectExpression(Expressions.ValueBody);
         if (valueBody) {
-          ret.appendChunk(new ValueBodyTranspiler().transpile(typ, valueBody, traversal));
+          ret.appendChunk(GroupLoops.scoped(() => new ValueBodyTranspiler().transpile(typ, valueBody, traversal)));
         } else {
           const context = new TypeNameOrInfer().findType(typ, traversal);
           ret.appendString(traversal.toType(context));
@@ -279,7 +280,7 @@ export class SourceTranspiler implements IExpressionTranspiler {
         if (reduceBody === undefined) {
           throw new Error("ReduceBody not found");
         }
-        ret.appendChunk(new ReduceBodyTranspiler().transpile(typ, reduceBody, traversal));
+        ret.appendChunk(GroupLoops.scoped(() => new ReduceBodyTranspiler().transpile(typ, reduceBody, traversal)));
       } else if (c instanceof Nodes.TokenNode && c.getFirstToken().getStr().toUpperCase() === "REF") {
         const infer = node.findDirectExpression(Expressions.TypeNameOrInfer);
         if (infer === undefined) {

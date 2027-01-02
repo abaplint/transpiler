@@ -1,9 +1,9 @@
-import {ABAPObject, Character, DecFloat34, FieldSymbol, Float, HashedTable, Hex, HexUInt8, Integer, Integer8, Packed, Structure, Table} from "../types";
+import {ABAPObject, Character, Date, DecFloat34, FieldSymbol, Float, HashedTable, Hex, HexUInt8, Integer, Integer8, Numc, Packed, Structure, Table, Time} from "../types";
 import {String} from "../types/string";
 import {XString} from "../types/xstring";
 import {compareDecimal, Decimal, decimalFromBigInt, decimalFromNumber, decimalToFixed, isZero, parseDecimal} from "../types/_decimal";
 import {throwError} from "../throw_error";
-import {parse} from "./_parse";
+import {parse, parseOperand} from "./_parse";
 
 /** An arithmetic expression has calculation type decfloat34 when one of its operands is decfloat34 */
 export function isDecFloat34Operand(value: unknown): boolean {
@@ -54,7 +54,7 @@ export function toDecimal(value: any): Decimal {
     return decimalFromNumber(value);
   } else if (typeof value === "bigint") {
     return decimalFromBigInt(value);
-  } else if (typeof value === "string" || value instanceof Character || value instanceof String) {
+  } else if (typeof value === "string" || value instanceof Character || value instanceof String || value instanceof Numc) {
     const parsed = parseDecimal(typeof value === "string" ? value : value.get());
     if (parsed === undefined) {
       throwError("CX_SY_CONVERSION_NO_NUMBER");
@@ -70,6 +70,33 @@ export function toDecimal(value: any): Decimal {
     return decimalFromNumber(value.getRaw());
   }
   return decimalFromNumber(parse(value));
+}
+
+function isText(value: unknown): boolean {
+  return typeof value === "string" || value instanceof Character || value instanceof String || value instanceof Numc;
+}
+
+/** Both operands as exact decimals when one is text and neither is a floating point number: the
+ * calculation type is p then, through a double '4.2' * 1 is 4.2000000000000002E+00 in a string.
+ * Undefined for other operands; text that is not a number raises CX_SY_CONVERSION_NO_NUMBER */
+export function textOperands(left: unknown, right: unknown): {left: Decimal, right: Decimal} | undefined {
+  const l = unwrap(left);
+  const r = unwrap(right);
+  if (isText(l) === false && isText(r) === false) {
+    return undefined;
+  }
+  for (const operand of [l, r]) {
+    if (isText(operand)) {
+      // toDecimal( ) takes a comma as the decimal separator, an operand does not
+      parseOperand(operand as any);
+    } else if (!(operand instanceof Integer
+        || operand instanceof Date
+        || operand instanceof Time
+        || Number.isInteger(operand))) {
+      return undefined;
+    }
+  }
+  return {left: toDecimal(l), right: toDecimal(r)};
 }
 
 /** Like toDecimal, but undefined for an operand that is not compared as a number */

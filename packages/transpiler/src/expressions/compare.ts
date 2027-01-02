@@ -1,7 +1,8 @@
-import {Expressions, Nodes, BuiltIn} from "@abaplint/core";
+import {Expressions, Nodes, BuiltIn, Statements} from "@abaplint/core";
 import {IExpressionTranspiler} from "./_expression_transpiler";
 import {Traversal} from "../traversal";
 import {Chunk} from "../chunk";
+import {FieldChainTranspiler} from "./field_chain";
 
 export class CompareTranspiler implements IExpressionTranspiler {
 
@@ -11,6 +12,20 @@ export class CompareTranspiler implements IExpressionTranspiler {
     let concat = node.concatTokens().toUpperCase();
 
     let pre = concat.startsWith("NOT ") ? "!" : "";
+
+    const selectionTable = node.findDirectExpression(Expressions.SelectionTable);
+    if (selectionTable) {
+      const operands = this.selectionTableOperands(selectionTable, traversal);
+      if (operands === undefined) {
+        return this.notSupported(node, traversal);
+      }
+      return new Chunk().appendString(pre + "abap.compare.in(")
+        .append(operands.field, selectionTable, traversal)
+        .appendString(", ")
+        .append(operands.table, selectionTable, traversal)
+        .appendString(")");
+    }
+
     const sources = node.findDirectExpressionsMulti(
       [Expressions.Source, Expressions.SourceFieldSymbolChain, Expressions.SourceFieldSymbol]);
     if (sources.length === 1) {
@@ -104,10 +119,50 @@ export class CompareTranspiler implements IExpressionTranspiler {
       }
     }
 
-    console.dir(sources.length);
-    console.dir(concat);
+    return this.notSupported(node, traversal);
+  }
 
-    return new Chunk("CompareTodo");
+  /** fails when the condition is evaluated, an expression as it is placed inside eg. "if (...)" */
+  private notSupported(node: Nodes.ExpressionNode, traversal: Traversal): Chunk {
+    const message = JSON.stringify(`Condition "${node.concatTokens()}", not supported, transpiler`);
+    return new Chunk().append(`(() => { throw new Error(${message}); })()`, node, traversal);
+  }
+
+  /** "s_carr" as a condition by itself is short for "field IN s_carr", the field is the one after FOR in the
+   * SELECT-OPTIONS declaring it. Undefined if there is no such field, or it cannot be reached from the condition */
+  private selectionTableOperands(node: Nodes.ExpressionNode, traversal: Traversal): {field: string, table: string} | undefined {
+    const scope = traversal.findCurrentScopeByToken(node.getFirstToken());
+    const table = scope?.findVariable(node.concatTokens());
+    if (scope === undefined || table === undefined) {
+      return undefined;
+    }
+
+    // the declaration can be in a different file than the condition
+    const declaring = traversal.forFile(table.getFilename());
+    const statement = declaring?.getFile().getStatements().find(s => s.get() instanceof Statements.SelectOption
+      && s.findDirectExpression(Expressions.FieldSub)?.getFirstToken().getStart().equals(table.getStart()));
+    const chain = statement?.findExpressionAfterToken("FOR");
+    if (declaring === undefined || !(chain?.get() instanceof Expressions.FieldChain)) {
+      // eg. FOR (dynamic)
+      return undefined;
+    }
+
+    if (chain.getFirstChild()?.get() instanceof Expressions.SourceField) {
+      const token = chain.getFirstToken();
+      const field = declaring.findCurrentScopeByToken(token)?.findVariable(token.getStr());
+      const visible = scope.findVariable(token.getStr());
+      if (field === undefined || visible === undefined
+          || visible.getFilename() !== field.getFilename()
+          || visible.getStart().equals(field.getStart()) === false) {
+        // not a variable, or hidden by a local variable with the same name
+        return undefined;
+      }
+    }
+
+    return {
+      field: new FieldChainTranspiler().transpile(chain, declaring).getCode(),
+      table: Traversal.prefixVariable(Traversal.escapeNamespace(table.getName().toLowerCase())),
+    };
   }
 
 }

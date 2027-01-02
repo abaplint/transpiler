@@ -5,7 +5,7 @@ import {INumeric} from "../types/_numeric";
 import {String} from "../types/string";
 import {isIntegerCharacter, parseOperand} from "./_parse";
 import {asFloat, int8Value, isFloatWithInteger8} from "./_float_integer8";
-import {decFloat34Result, isDecFloat34Operand, isPackedCalculation, packedDecimals, packedResult, toDecimal} from "./_decfloat";
+import {decFloat34Result, isDecFloat34Operand, isPackedCalculation, packedDecimals, packedResult, toDecimal, textOperands} from "./_decfloat";
 import {addDecimal} from "../types/_decimal";
 import {packedCalculation} from "./_packed";
 
@@ -66,6 +66,11 @@ export function add(left: INumeric | ICharacter | string | number | Float | Inte
       throw new Error("GETWA_NOT_ASSIGNED");
     }
     return add(left, right.getPointer());
+  }
+
+  const text = textOperands(left, right);
+  if (text !== undefined) {
+    return packedResult(addDecimal(text.left, text.right), 0);
   }
 
   const ret = new Float().set(parseOperand(left) + parseOperand(right));

@@ -1090,6 +1090,62 @@ ENDLOOP.`;
     expect(abap.console.getTrimmed()).to.equal("2");
   });
 
+  it("LOOP WHERE, a component whose name starts with NOT is not negated", async () => {
+    const code = `
+TYPES: BEGIN OF ty,
+         notif TYPE string,
+         noted TYPE REF TO object,
+       END OF ty.
+DATA tab TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA row TYPE ty.
+row-notif = '1'. APPEND row TO tab.
+row-notif = '2'. APPEND row TO tab.
+row-notif = ''. APPEND row TO tab.
+LOOP AT tab INTO row WHERE notif = '1'.
+  WRITE / row-notif.
+ENDLOOP.
+WRITE / 'initial'.
+LOOP AT tab INTO row WHERE notif IS INITIAL.
+  WRITE / sy-tabix.
+ENDLOOP.
+WRITE / 'bound'.
+LOOP AT tab INTO row WHERE noted IS BOUND.
+  WRITE / sy-tabix.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("1\ninitial\n3\nbound");
+  });
+
+  it("LOOP WHERE NOT, a component whose name starts with NOT", async () => {
+    const code = `
+TYPES: BEGIN OF ty,
+         notif TYPE string,
+         noted TYPE REF TO object,
+       END OF ty.
+DATA tab TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA row TYPE ty.
+row-notif = '1'. APPEND row TO tab.
+row-notif = '2'. APPEND row TO tab.
+row-notif = ''. APPEND row TO tab.
+LOOP AT tab INTO row WHERE NOT notif = '1'.
+  WRITE / sy-tabix.
+ENDLOOP.
+WRITE / 'initial'.
+LOOP AT tab INTO row WHERE NOT notif IS INITIAL.
+  WRITE / sy-tabix.
+ENDLOOP.
+WRITE / 'not initial'.
+LOOP AT tab INTO row WHERE notif IS NOT INITIAL.
+  WRITE / sy-tabix.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("2\n3\ninitial\n1\n2\nnot initial\n1\n2");
+  });
+
   it("LOOP dynamic WHERE NOT IN", async () => {
     const code = `
 TYPES: BEGIN OF ty,
@@ -1997,6 +2053,121 @@ WRITE / sy-subrc.`;
     const f = new AsyncFunction("abap", js);
     await f(abap);
     expect(abap.console.get()).to.equal("200\n0");
+  });
+
+  it("LOOP FROM and TO, int8", async () => {
+    const code = `
+DATA tab TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
+DATA row TYPE i.
+DATA from TYPE int8 VALUE 2.
+DATA to TYPE int8 VALUE 4.
+FIELD-SYMBOLS <to> TYPE int8.
+DO 6 TIMES.
+  APPEND sy-index TO tab.
+ENDDO.
+LOOP AT tab INTO row FROM from TO to.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+LOOP AT tab INTO row FROM from.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+ASSIGN to TO <to>.
+LOOP AT tab INTO row TO <to>.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+to = 3000000000.
+LOOP AT tab INTO row FROM from TO to WHERE table_line > 4.
+  WRITE row.
+ENDLOOP.
+WRITE /.
+from = -1.
+to = 3.
+LOOP AT tab INTO row FROM from TO to.
+  to = 2.
+  WRITE row.
+ENDLOOP.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("234\n23456\n1234\n56\n12");
+  });
+
+  it("LOOP USING KEY of a sorted secondary key, FROM and TO are row numbers of its index", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         id   TYPE i,
+         sort TYPE i,
+       END OF ty_row.
+DATA tab TYPE STANDARD TABLE OF ty_row WITH DEFAULT KEY WITH NON-UNIQUE SORTED KEY by_sort COMPONENTS sort.
+DATA row TYPE ty_row.
+row-id = 1. row-sort = 30. APPEND row TO tab.
+row-id = 2. row-sort = 20. APPEND row TO tab.
+row-id = 3. row-sort = 10. APPEND row TO tab.
+LOOP AT tab INTO row USING KEY by_sort FROM 2.
+  WRITE: / row-sort, sy-tabix.
+ENDLOOP.
+WRITE / 'to'.
+LOOP AT tab INTO row USING KEY by_sort FROM 2 TO 2.
+  WRITE: / row-sort, sy-tabix.
+ENDLOOP.
+WRITE / 'first'.
+LOOP AT tab INTO row USING KEY by_sort FROM 0 TO 1.
+  WRITE: / row-sort, sy-tabix.
+ENDLOOP.
+WRITE / 'where'.
+LOOP AT tab INTO row USING KEY by_sort FROM 3 WHERE sort >= 20.
+  WRITE: / row-sort, sy-tabix.
+ENDLOOP.
+LOOP AT tab INTO row USING KEY by_sort FROM 4.
+  WRITE / 'not reached'.
+ENDLOOP.
+WRITE / sy-subrc.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+    expect(abap.console.get()).to.equal("202\n303\nto\n202\nfirst\n101\nwhere\n303\n4");
+  });
+
+  it("LOOP AT USING KEY, alias of the primary key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE SORTED TABLE OF ty_row WITH NON-UNIQUE KEY primary_key ALIAS pk COMPONENTS k.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+LOOP AT rows INTO DATA(row) USING KEY pk.
+  result = result && |{ sy-tabix }/{ row-v },|.
+ENDLOOP.
+ASSERT result = |1/2,2/1,3/3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("LOOP AT USING KEY, alias of a secondary key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY
+  WITH NON-UNIQUE SORTED KEY sk ALIAS other COMPONENTS k.
+DATA result TYPE string.
+DATA rows TYPE ty_rows.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'C' v = 3 ) ).
+LOOP AT rows INTO DATA(row) USING KEY other.
+  result = result && |{ sy-tabix }/{ row-v },|.
+ENDLOOP.
+ASSERT result = |1/2,2/1,3/3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
   });
 
 });

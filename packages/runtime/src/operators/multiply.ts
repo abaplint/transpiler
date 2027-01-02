@@ -5,7 +5,7 @@ import {INumeric} from "../types/_numeric";
 import {isIntegerCharacter, parseOperand} from "./_parse";
 import {asFloat, int8Value, isFloatWithInteger8} from "./_float_integer8";
 import {String} from "../types/string";
-import {decFloat34Result, isDecFloat34Operand, isPackedCalculation, packedDecimals, packedResult, toDecimal} from "./_decfloat";
+import {decFloat34Result, isDecFloat34Operand, isPackedCalculation, packedDecimals, packedResult, toDecimal, textOperands} from "./_decfloat";
 import {multiplyDecimal} from "../types/_decimal";
 import {packedCalculation} from "./_packed";
 
@@ -51,6 +51,11 @@ export function multiply(left: INumeric | ICharacter | string | Integer8 | numbe
   } else if ((right instanceof String || right instanceof Character) && isIntegerCharacter(right) && left instanceof Integer) {
     const val = left.get() * Number.parseInt(right.get(), 10);
     return Integer.arithmeticResult(val).clearIntegerCalculationType();
+  }
+
+  const text = textOperands(left, right);
+  if (text !== undefined) {
+    return packedResult(multiplyDecimal(text.left, text.right), 0);
   }
 
   return new Float().set(parseOperand(left) * parseOperand(right));
