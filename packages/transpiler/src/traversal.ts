@@ -1194,7 +1194,65 @@ this.CONSTRUCTING = undefined;\n`;
       const index = this.findEnumValueIndex(identifier);
       return index === undefined ? "" : Traversal.prefixVariable(name) + ".set(" + index + ");\n";
     }
-    return Traversal.setValues(identifier, name);
+    return Traversal.setValues(this.resolveStructuredValue(identifier) ?? identifier, name);
+  }
+
+  /** VALUE structured_constant: abaplint only gives the value of elementary constants, so the chain
+   *  is followed to the constant declaring the components. path holds the constants followed so far */
+  private resolveStructuredValue(identifier: abaplint.TypedIdentifier,
+                                 path: abaplint.TypedIdentifier[] = []): abaplint.TypedIdentifier | undefined {
+    if (identifier.getValue() !== undefined) {
+      return identifier;
+    }
+    const filename = identifier.getFilename();
+    const start = identifier.getStart();
+    const obj = this.findObjectForFilename(filename);
+    if (!(obj instanceof abaplint.ABAPObject) || path.includes(identifier)) {
+      return undefined;
+    }
+    const chain = obj.getABAPFileByName(filename)?.getStatements()
+      .find(s => start.isBetween(s.getStart(), s.getEnd()))
+      ?.findFirstExpression(abaplint.Expressions.Value)?.findDirectExpression(abaplint.Expressions.SimpleFieldChain);
+    if (chain === undefined) {
+      return undefined;
+    }
+
+    // the constant can be declared in another object, eg. a global interface the class implements
+    const scope = this.spaghetti.lookupPosition(start, filename)
+      ?? new abaplint.SyntaxLogic(this.reg, obj).run().spaghetti.lookupPosition(start, filename);
+    const token = (chain.findDirectExpression(abaplint.Expressions.AttributeName) ?? chain).getFirstToken();
+    const source = scope && referencesAt(scope, token)
+      .find(r => r.referenceType === abaplint.ReferenceType.DataReadReference)?.resolved;
+    if (!(source instanceof abaplint.TypedIdentifier)) {
+      return undefined;
+    }
+
+    let type: abaplint.AbstractType | undefined = source.getType();
+    let value: any = this.resolveStructuredValue(source, [...path, identifier])?.getValue();
+    for (const c of chain.findDirectExpressions(abaplint.Expressions.ComponentName)) {
+      const name = c.concatTokens().toUpperCase();
+      type = type instanceof abaplint.BasicTypes.StructureType ? type.getComponentByName(name) : undefined;
+      value = Object.entries(value ?? {}).find(([key]) => key.toUpperCase() === name)?.[1];
+    }
+    if (type instanceof abaplint.BasicTypes.StructureType !== identifier.getType() instanceof abaplint.BasicTypes.StructureType) {
+      return undefined;
+    }
+    value = Traversal.fillValues(Traversal.flatValues(value, type), identifier.getType());
+    return new abaplint.TypedIdentifier(identifier.getToken(), filename, identifier.getType(), identifier.getMeta(), value);
+  }
+
+  /** the values of the elementary fields in order, a field without a value keeps its position.
+   *  The group of INCLUDE TYPE ... AS repeats the fields beside it, so it is skipped */
+  private static flatValues(value: any, type: abaplint.AbstractType | undefined): any[] {
+    return type instanceof abaplint.BasicTypes.StructureType
+      ? type.getComponents().filter(c => !c.asInclude).flatMap(c => Traversal.flatValues(value?.[c.name], c.type)) : [value];
+  }
+
+  /** assigns the values to the elementary fields in order, the nested structures can differ from the source */
+  private static fillValues(values: any[], type: abaplint.AbstractType): any {
+    return type instanceof abaplint.BasicTypes.StructureType
+      ? Object.fromEntries(type.getComponents().filter(c => !c.asInclude).map(c => [c.name, Traversal.fillValues(values, c.type)]))
+      : values.shift();
   }
 
   /** the names of the constants of an enumerated type declared in a class or interface, in the
