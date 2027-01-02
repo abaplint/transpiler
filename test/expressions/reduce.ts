@@ -574,4 +574,44 @@ ASSERT result = |A,B,C,|.`;
     await f(abap);
   });
 
+
+  it("FOR IN GROUP, group ASSIGNING, field symbol member, INDEX INTO and WHERE", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA rows TYPE ty_rows.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+LOOP AT rows ASSIGNING FIELD-SYMBOL(<row>) GROUP BY <row>-k ASSIGNING FIELD-SYMBOL(<group>).
+  result = result && REDUCE i( INIT sum = 0 FOR <member> IN GROUP <group> INDEX INTO idx WHERE ( v > 1 )
+    NEXT sum = sum + <member>-v * 10 + idx ) && |,|.
+ENDLOOP.
+ASSERT result = |33,22,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("FOR IN GROUP of FOR GROUPS, in the same FOR chain", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA rows TYPE ty_rows.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+result = REDUCE string( INIT s = ||
+  FOR GROUPS g OF r IN rows GROUP BY r-k FOR m IN GROUP g
+  NEXT s = s && g && m-v && |,| ).
+ASSERT result = |B1,B3,A2,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });

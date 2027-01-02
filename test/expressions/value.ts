@@ -1381,4 +1381,195 @@ ASSERT result = VALUE ty_numbers( ( 12 ) ( 21 ) ( 33 ) ).`;
     await f(abap);
   });
 
+
+  it("VALUE, FOR IN GROUP, simple and structured key", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_ints TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA rows TYPE ty_rows.
+DATA ints TYPE ty_ints.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+LOOP AT rows INTO DATA(row) GROUP BY row-k INTO DATA(key).
+  ints = VALUE #( FOR member IN GROUP key ( member-v ) ).
+  result = result && |{ key }{ lines( ints ) },|.
+ENDLOOP.
+ASSERT result = |B2,A1,|.
+CLEAR result.
+LOOP AT rows INTO row GROUP BY ( k = row-k size = GROUP SIZE ) INTO DATA(group).
+  ints = VALUE #( FOR member IN GROUP group ( member-v ) ).
+  ASSERT lines( ints ) = group-size.
+  result = result && |{ group-k }:|.
+  LOOP AT ints INTO DATA(int).
+    result = result && |{ int },|.
+  ENDLOOP.
+ENDLOOP.
+ASSERT result = |B:1,3,A:2,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR IN GROUP, INDEX INTO, WHERE and LET", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_ints TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA rows TYPE ty_rows.
+DATA ints TYPE ty_ints.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+LOOP AT rows INTO DATA(row) GROUP BY row-k INTO DATA(group).
+  ints = VALUE #( FOR member IN GROUP group INDEX INTO idx WHERE ( v >= 2 )
+    LET size = lines( VALUE ty_rows( FOR r IN rows ( r ) ) ) IN ( idx * 10 + size ) ).
+  LOOP AT ints INTO DATA(int).
+    result = result && |{ int },|.
+  ENDLOOP.
+ENDLOOP.
+ASSERT result = |33,23,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR IN GROUP, group REFERENCE INTO", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_ints TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA rows TYPE ty_rows.
+DATA ints TYPE ty_ints.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+LOOP AT rows REFERENCE INTO DATA(row) GROUP BY row->k REFERENCE INTO DATA(group).
+  ints = VALUE #( FOR member IN GROUP group ( member-v ) ).
+  LOOP AT ints INTO DATA(int).
+    result = result && |{ int },|.
+  ENDLOOP.
+ENDLOOP.
+ASSERT result = |1,3,2,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR IN GROUP, group loop without group target", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_ints TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA rows TYPE ty_rows.
+DATA ints TYPE ty_ints.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+LOOP AT rows INTO DATA(row) GROUP BY row-k.
+  ints = VALUE #( FOR member IN GROUP row ( member-v ) ).
+  LOOP AT ints INTO DATA(int).
+    result = result && |{ int },|.
+  ENDLOOP.
+ENDLOOP.
+ASSERT result = |1,3,2,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR IN GROUP, nested group loops", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+DATA rows TYPE ty_rows.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+LOOP AT rows INTO DATA(row) GROUP BY row-k INTO DATA(outer).
+  LOOP AT GROUP outer INTO DATA(member) GROUP BY member-v INTO DATA(inner).
+    result = result && |{ lines( VALUE ty_rows( FOR o IN GROUP outer ( o ) ) ) }|
+      && |{ lines( VALUE ty_rows( FOR i IN GROUP inner ( i ) ) ) },|.
+  ENDLOOP.
+  result = result && |{ lines( VALUE ty_rows( FOR p IN GROUP outer ( p ) ) ) };|.
+ENDLOOP.
+ASSERT result = |21,21,2;11,1;|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR IN GROUP together with FOR IN itab", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_ints TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA rows TYPE ty_rows.
+DATA ints TYPE ty_ints.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+ints = VALUE #( ( 10 ) ( 20 ) ).
+LOOP AT rows INTO DATA(row) GROUP BY row-k INTO DATA(group).
+  LOOP AT VALUE ty_ints( FOR a IN ints FOR b IN ints FOR member IN GROUP group ( a + b + member-v ) ) INTO DATA(sum).
+    result = result && |{ sum },|.
+  ENDLOOP.
+ENDLOOP.
+ASSERT result = |21,23,31,33,31,33,41,43,22,32,32,42,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR IN GROUP of FOR GROUPS, in the row", async () => {
+    const code = `
+TYPES ty_numbers TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA numbers TYPE ty_numbers.
+numbers = VALUE #( ( 1 ) ( 1 ) ( 2 ) ).
+DATA(sizes) = VALUE ty_numbers( FOR GROUPS g OF r IN numbers GROUP BY r
+  ( lines( VALUE ty_numbers( FOR m IN GROUP g ( m ) ) ) ) ).
+ASSERT lines( sizes ) = 2.
+ASSERT sizes[ 1 ] = 2.
+ASSERT sizes[ 2 ] = 1.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
+  it("VALUE, FOR IN GROUP of FOR GROUPS, in the same FOR chain", async () => {
+    const code = `
+TYPES: BEGIN OF ty_row,
+         k TYPE c LENGTH 1,
+         v TYPE i,
+       END OF ty_row.
+TYPES ty_rows TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+TYPES ty_ints TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+DATA rows TYPE ty_rows.
+DATA ints TYPE ty_ints.
+DATA result TYPE string.
+rows = VALUE #( ( k = 'B' v = 1 ) ( k = 'A' v = 2 ) ( k = 'B' v = 3 ) ).
+ints = VALUE #( FOR GROUPS g OF <r> IN rows GROUP BY <r>-k ASCENDING
+  FOR <m> IN GROUP g INDEX INTO idx ( idx ) ).
+LOOP AT ints INTO DATA(int).
+  result = result && |{ int },|.
+ENDLOOP.
+ASSERT result = |2,1,3,|.`;
+    const js = await run(code);
+    const f = new AsyncFunction("abap", js);
+    await f(abap);
+  });
+
 });
