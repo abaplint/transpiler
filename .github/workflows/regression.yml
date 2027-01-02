@@ -24,19 +24,14 @@ jobs:
       github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        # the groups in regression.js, gui takes longer than all the others together
-        group: [gui, other]
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
-    - run: node .github/regression/regression.js ${{ matrix.group }}
+    - run: node .github/regression/regression.js
     - uses: actions/upload-artifact@v4
       with:
-        name: partial-regression-${{ matrix.group }}
-        path: comment-regression-${{ matrix.group }}.json
+        name: partial-regression
+        path: comment-regression.txt
         if-no-files-found: error
         retention-days: 5
 
@@ -94,7 +89,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-    - uses: actions/checkout@v7
     - uses: actions/download-artifact@v4
       with:
         pattern: partial-*
@@ -104,7 +98,6 @@ jobs:
       env:
         PR_NUMBER: ${{ github.event.pull_request.number }}
       run: |
-        node .github/regression/comment.js comment-regression-*.json
         mkdir -p "$RUNNER_TEMP/regression-result"
         cat comment-regression.txt comment-performance.txt > "$RUNNER_TEMP/regression-result/comment-body.txt"
         # Empty on push runs, the comment workflow then finds the PR itself

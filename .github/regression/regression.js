@@ -7,13 +7,10 @@ const childProcess = require("child_process");
 
 const exec = util.promisify(childProcess.exec);
 
-// Usage: node regression.js [group]
-// Runs the repositories of the group, or all if no group is given. The result is written to
-// comment-regression-[group].json, use comment.js to build the comment from the results.
-
-// group:  runs in its own job in the workflow, the default is "other"
 // serial: repositories with the same value never run at the same time, eg. if they use the same port
-const allRepos = [
+const repos = [
+  // takes longer than all the others together, so its started first
+  {name: "open-abap/open-abap-gui",             command: "npx playwright install --with-deps chromium && npm test"},
   {name: "abap-openapi/abap-openapi",           command: "npm test"},
   {name: "abapGit/abapGit",                     command: "npm run unit"},
 //  {name: "dominikpanzer/cacamber-BDD-for-ABAP", command: "npm test"},
@@ -25,7 +22,6 @@ const allRepos = [
   {name: "larshp/abapPGP",                      command: "npm test"},
   {name: "oisee/zork-abap",                     command: "npm test"},
   {name: "open-abap/open-abap-core",            command: "npm test"},
-  {name: "open-abap/open-abap-gui",             command: "npx playwright install --with-deps chromium && npm test", group: "gui"},
   {name: "open-abap/open-abap-jobs",            command: "npm run docker:start && npm test", cleanup: "npm run docker:stop", serial: "postgres"},
   {name: "open-abap/open-abap-lock",            command: "npm run docker:start && npm test", cleanup: "npm run docker:stop", serial: "postgres"},
   {name: "open-abap/open-abap-odata",           command: "npm test"},
@@ -33,12 +29,6 @@ const allRepos = [
   {name: "SAP/abap-file-formats-tools",         command: "npm test"},
   {name: "Sumu-Ning/AES",                       command: "npm test"},
 ];
-
-const group = process.argv[2];
-const repos = allRepos.filter(r => group === undefined || (r.group ?? "other") === group);
-if (repos.length === 0) {
-  throw new Error("No repositories in group " + group);
-}
 
 const CWD = "./.github/regression/";
 
@@ -144,9 +134,33 @@ childProcess.execSync("npm run link-local", {stdio: "inherit"});
 childProcess.execSync("npm run compile", {stdio: "inherit"});
 childProcess.execSync("npm run link-local", {stdio: "inherit"});
 
-runAll().then((results) => {
-  fs.writeFileSync("comment-regression-" + (group ?? "all") + ".json", JSON.stringify(results, null, 2));
-}).catch((error) => {
+function report(results) {
+  // the repositories finish in random order
+  const key = (r) => r.name.toLowerCase();
+  results.sort((a, b) => key(a) < key(b) ? -1 : 1);
+
+  let comment = "Regression test results:\n";
+
+  comment += "| Repository | Result | Runtime |\n";
+  comment += "| :--- | :---: | ---: |\n";
+  for (const repo of results) {
+    const link = "[" + repo.name + "](https://github.com/" + repo.name + ")";
+    let result = ":red_circle:";
+    if (repo.success === true) {
+      result = ":green_circle:";
+    } else if (repo.oldSuccess === false) {
+      result = ":yellow_circle: also fails with the old version";
+    }
+    comment += "| " + link + " | " + result + " | " + repo.runtime + "s |\n";
+  }
+  comment += "\n";
+
+  console.log(comment);
+
+  fs.writeFileSync("comment-regression.txt", comment);
+}
+
+runAll().then(report).catch((error) => {
   console.error(error);
   process.exit(1);
 });
