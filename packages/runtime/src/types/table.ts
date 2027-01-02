@@ -155,6 +155,7 @@ export class LoopController {
 
 export type ITableKey = {
   name: string,
+  alias?: string,
   type?: TableAccessType,
   keyFields: string[],
   isUnique: boolean,

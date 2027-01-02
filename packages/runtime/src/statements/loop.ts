@@ -106,6 +106,14 @@ function sortedPrimaryBlock(table: Table | HashedTable, options: ILoopOptions | 
   return structured ? (row: any) => compare(row.get()[field], value) : (row: any) => compare(row, value);
 }
 
+/** USING KEY can name a key by its alias, which is answered with the name of the key */
+function keyNameOfAlias(table: Table | HashedTable, name: string | undefined): string | undefined {
+  const upper = name?.trimEnd().toUpperCase();
+  const options = table.getOptions();
+  const keys = [options?.primaryKey, ...options?.secondary ?? []];
+  return keys.find(k => k?.alias !== undefined && k.alias.toUpperCase() === upper)?.name ?? name;
+}
+
 // todo: rewrite, this is a mess & hack & slow
 export async function* loop(table: Table | HashedTable | FieldSymbol | undefined,
                             options?: ILoopOptions): AsyncGenerator<any, void, unknown> {
@@ -145,7 +153,7 @@ export async function* loop(table: Table | HashedTable | FieldSymbol | undefined
   let block: ((row: any) => number) | undefined = undefined;
   // the secondary key the loop runs over; undefined is the primary key, also
   // when it is named - USING KEY PRIMARY_KEY, or a dynamic name holding it
-  const usingKey = secondaryKeyName(options?.usingKey);
+  const usingKey = secondaryKeyName(keyNameOfAlias(table, options?.usingKey));
   if (usingKey !== undefined) {
     array = table.getSecondaryIndex(usingKey);
 

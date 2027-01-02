@@ -4408,4 +4408,51 @@ ENDCLASS.`;
     expect(cons).to.include("AB");
     expect(cons).to.not.include("CX_SY_DYN_CALL_ILLEGAL_METHOD");
   });
+
+  it("test-86", async () => {
+// a structured constant from a structured constant of another global class and of an interface; the
+// referencing class is loaded first
+    const zcla = `
+    CLASS zcl_a DEFINITION PUBLIC.
+      PUBLIC SECTION.
+        CONSTANTS from_class LIKE zcl_z=>copy VALUE zcl_z=>copy.
+        CONSTANTS from_intf LIKE zif_z=>gs VALUE zif_z=>gs.
+    ENDCLASS.
+    CLASS zcl_a IMPLEMENTATION.
+    ENDCLASS.`;
+    const zclz = `
+    CLASS zcl_z DEFINITION PUBLIC.
+      PUBLIC SECTION.
+        CONSTANTS: BEGIN OF gs,
+                     comp TYPE i VALUE 7,
+                   END OF gs.
+        CONSTANTS copy LIKE gs VALUE gs.
+    ENDCLASS.
+    CLASS zcl_z IMPLEMENTATION.
+    ENDCLASS.`;
+    const zifz = `
+    INTERFACE zif_z PUBLIC.
+      CONSTANTS: BEGIN OF gs,
+                   comp TYPE i VALUE 8,
+                 END OF gs.
+    ENDINTERFACE.`;
+    const tests = `
+    CLASS ltcl_test DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
+      PRIVATE SECTION.
+        METHODS test01 FOR TESTING.
+    ENDCLASS.
+    CLASS ltcl_test IMPLEMENTATION.
+      METHOD test01.
+        ASSERT zcl_a=>from_class-comp = 7.
+        ASSERT zcl_a=>from_intf-comp = 8.
+      ENDMETHOD.
+    ENDCLASS.`;
+    const files = [
+      {filename: "zcl_a.clas.abap", contents: zcla},
+      {filename: "zcl_a.clas.testclasses.abap", contents: tests},
+      {filename: "zcl_z.clas.abap", contents: zclz},
+      {filename: "zif_z.intf.abap", contents: zifz},
+    ];
+    await dumpNrun(files, false);
+  });
 });

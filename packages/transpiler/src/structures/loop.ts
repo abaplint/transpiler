@@ -8,10 +8,7 @@ import {UniqueIdentifier} from "../unique_identifier";
 import {LoopTranspiler as LoopStatementTranspiler} from "../statements";
 import {AtTranspiler} from "./at";
 import {SourceTranspiler} from "../expressions";
-
-/** the group loops being transpiled, innermost last: name is the group variable, or the row target
- *  for a group loop without group target, entry the JS name of the current group */
-const groupLoops: {name: string, entry: string}[] = [];
+import {GroupLoops} from "../group_loops";
 
 export class LoopTranspiler implements IStructureTranspiler {
 
@@ -33,7 +30,7 @@ export class LoopTranspiler implements IStructureTranspiler {
       return undefined;
     }
     const name = loopStatement.findDirectExpression(abaplint.Expressions.LoopSource)?.concatTokens().toLowerCase();
-    const entry = [...groupLoops].reverse().find(g => g.name === name)?.entry;
+    const entry = GroupLoops.find(name);
     if (entry === undefined) {
       throw new Error("LOOP AT GROUP, no enclosing group loop for " + name);
     }
@@ -118,14 +115,12 @@ export class LoopTranspiler implements IStructureTranspiler {
         ?? rowTarget?.findDirectExpression(abaplint.Expressions.Target));
     }
 
-    groupLoops.push({name: name ?? "", entry});
-    try {
+    GroupLoops.scoped(() => {
+      GroupLoops.push(name ?? "", entry);
       for (const c of node.findDirectStructure(abaplint.Structures.Body)?.getChildren() || []) {
         ret.appendChunk(traversal.traverse(c));
       }
-    } finally {
-      groupLoops.pop();
-    }
+    });
 
     const endLoop = node.findDirectStatement(abaplint.Statements.EndLoop);
     ret.append("}", endLoop ?? loopStatement, traversal);
