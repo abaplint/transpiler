@@ -87,7 +87,7 @@ export class InterfaceTranspiler implements IStructureTranspiler {
       // naming each other's constants have no load-time edge; a class constant, which the class
       // may set at run time, is read at load from that class, which requires.ts loads first
       const chain = valExpression?.getChildren()[1];
-      if (chain instanceof abaplint.Nodes.ExpressionNode && chain.get() instanceof abaplint.Expressions.SimpleFieldChain) {
+      if (chain instanceof abaplint.Nodes.ExpressionNode && chain.get() instanceof abaplint.Expressions.SimpleFieldChain2) {
         const source = constantSource(traversal.reg, chain);
         if (source.kind === "literal") {
           ret += name + ".set(" + ConstantTranspiler.escape(ConstantTranspiler.trimTextFieldLiteral(source.value)) + ");\n";

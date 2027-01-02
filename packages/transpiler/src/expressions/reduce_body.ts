@@ -7,6 +7,7 @@ import {FieldSymbolTranspiler} from "../statements";
 import {SourceFieldSymbolTranspiler} from "./source_field_symbol";
 import {UniqueIdentifier} from "../unique_identifier";
 import {ForGroupsTranspiler} from "./for_groups";
+import {GroupLoops} from "../group_loops";
 
 interface LoopDescriptor {
   beforeLoop: string[];
@@ -79,7 +80,8 @@ export class ReduceBodyTranspiler {
     if (sourceNode === undefined) {
       throw new Error("ReduceBodyTranspiler FOR missing source, " + body.concatTokens());
     }
-    const loopSource = traversal.traverse(sourceNode).getCode();
+    const groupEntry = GroupLoops.findForEntry(forExpression);
+    const loopSource = groupEntry ?? traversal.traverse(sourceNode).getCode();
     const options: string[] = [];
 
     const whereNode = forExpression.findDirectExpression(Expressions.ComponentCond);
@@ -117,13 +119,9 @@ export class ReduceBodyTranspiler {
     }
 
     const indexTarget = loopExpression.findExpressionAfterToken("INTO");
-    const beforeLoop: string[] = [];
     if (indexTarget && indexTarget instanceof Nodes.ExpressionNode) {
-      const indexName = UniqueIdentifier.get();
       const indexCode = traversal.traverse(indexTarget).getCode();
-      beforeLoop.push(`let ${indexName} = 1;`);
-      preBody.push(`const ${indexCode} = new abap.types.Integer().set(${indexName});`);
-      postBody.push(`${indexName}++;`);
+      preBody.push(`const ${indexCode} = new abap.types.Integer().set(abap.builtin.sy.get().tabix);`);
     }
 
     const letNode = forExpression.findDirectExpression(Expressions.Let);
@@ -133,8 +131,8 @@ export class ReduceBodyTranspiler {
 
     const opts = options.length === 0 ? "" : `, {${options.join(", ")}}`;
     return {
-      beforeLoop,
-      open: `for await (const ${unique} of abap.statements.loop(${loopSource}${opts})) {`,
+      beforeLoop: [],
+      open: `for await (const ${unique} of abap.statements.${groupEntry ? "loopGroup" : "loop"}(${loopSource}${opts})) {`,
       preBody,
       postBody,
       close: "}",

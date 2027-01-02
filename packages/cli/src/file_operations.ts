@@ -3,6 +3,7 @@ import * as path from "path";
 import * as glob from "glob";
 import * as Transpiler from "@abaplint/transpiler";
 import {ITranspilerConfig} from "./types";
+import {compileExcludeFilter} from "./exclude_filter";
 import pLimit from "p-limit";
 import * as os from "node:os";
 import * as fsPromises from "node:fs/promises";
@@ -81,7 +82,7 @@ export class FileOperations {
 
   public static async loadFiles(config: ITranspilerConfig): Promise<Transpiler.IFile[]> {
     const inputFilters = (config.input_filter ?? []).map(pattern => new RegExp(pattern, "i"));
-    const excludeFilters = (config.exclude_filter ?? []).map(pattern => new RegExp(pattern, "i"));
+    const isExcluded = compileExcludeFilter(config.exclude_filter);
     let skipped = 0;
     let added = 0;
 
@@ -92,7 +93,7 @@ export class FileOperations {
         if (inputFilters.length > 0 && inputFilters.some(a => a.test(filename)) === false) {
           skipped++;
           continue;
-        } else if (excludeFilters.length > 0 && excludeFilters.some(a => a.test(filename)) === true) {
+        } else if (isExcluded(filename) === true) {
           skipped++;
           continue;
         }

@@ -1,5 +1,5 @@
 import {parse} from "../operators/_parse";
-import {ABAPObject, Character, DataReference, DecFloat34, FieldSymbol, Float, HashedTable, Hex, HexUInt8, Integer8, Structure, Table, XString} from "../types";
+import {ABAPObject, Character, DataReference, Date, DecFloat34, FieldSymbol, Float, HashedTable, Hex, HexUInt8, Integer8, Structure, Table, Time, XString} from "../types";
 import {ICharacter} from "../types/_character";
 import {INumeric} from "../types/_numeric";
 import {Integer} from "../types/integer";
@@ -115,10 +115,11 @@ export function gt(
   // a character operand is converted to the type of the numeric one it is
   // compared with: '0.5' against a float is 0.5, not 0. parse() knows the
   // rules, and an empty string is 0 there too
+  // d and t are converted to the number of days and seconds, as in a move
   if (typeof l === "string" && typeof r === "number") {
-    l = parse(l);
+    l = left instanceof Date || left instanceof Time ? left.getNumeric() : parse(l);
   } else if (typeof l === "number" && typeof r === "string") {
-    r = parse(r);
+    r = right instanceof Date || right instanceof Time ? right.getNumeric() : parse(r);
   }
 
   if (l === undefined) {

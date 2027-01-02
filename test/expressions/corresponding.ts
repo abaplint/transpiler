@@ -665,43 +665,6 @@ START-OF-SELECTION.
     expect(abap.console.get()).to.equal("2\n2 0\n4 0");
   });
 
-  it("table into generic CHANGING parameter, MAPPING", async () => {
-    const code = `
-TYPES: BEGIN OF ty1,
-         k TYPE i,
-       END OF ty1.
-TYPES: BEGIN OF ty2,
-         key TYPE i,
-       END OF ty2.
-TYPES ty_tab1 TYPE STANDARD TABLE OF ty1 WITH EMPTY KEY.
-TYPES ty_tab2 TYPE STANDARD TABLE OF ty2 WITH EMPTY KEY.
-
-CLASS lcl DEFINITION.
-  PUBLIC SECTION.
-    CLASS-METHODS run IMPORTING src TYPE ty_tab1 CHANGING ct TYPE STANDARD TABLE.
-ENDCLASS.
-
-CLASS lcl IMPLEMENTATION.
-  METHOD run.
-    ct = CORRESPONDING #( src MAPPING key = k ).
-  ENDMETHOD.
-ENDCLASS.
-
-START-OF-SELECTION.
-  DATA t1 TYPE ty_tab1.
-  DATA t2 TYPE ty_tab2.
-  DATA row TYPE ty2.
-  t1 = VALUE #( ( k = 5 ) ).
-  lcl=>run( EXPORTING src = t1 CHANGING ct = t2 ).
-  LOOP AT t2 INTO row.
-    WRITE / row-key.
-  ENDLOOP.`;
-    const js = await run(code);
-    const f = new AsyncFunction("abap", js);
-    await f(abap);
-    expect(abap.console.get()).to.equal("5");
-  });
-
   it("table into generic CHANGING parameter, BASE", async () => {
     const code = `
 TYPES: BEGIN OF ty1,

@@ -128,7 +128,7 @@ export class Requires {
           continue;
         }
         const chain = statement.findDirectExpression(abaplint.Expressions.Value)?.getChildren()[1];
-        if (!(chain instanceof abaplint.Nodes.ExpressionNode) || !(chain.get() instanceof abaplint.Expressions.SimpleFieldChain)) {
+        if (!(chain instanceof abaplint.Nodes.ExpressionNode) || !(chain.get() instanceof abaplint.Expressions.SimpleFieldChain2)) {
           continue;
         }
         const source = constantSource(this.reg, chain);
